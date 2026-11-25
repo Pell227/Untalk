@@ -1,84 +1,100 @@
 
 import 'package:flutter/material.dart';
-import 'widgets/posts/create_post_box.dart';
+import 'package:firebase_core/firebase_core.dart';
 
-void main() {
-  runApp(const MyApp());
+import 'firebase_options.dart';
+import 'screens/login_screen.dart';
+import 'component/navbar.dart';
+import 'component/navbarAnim.dart';
+import 'screens/profile.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  runApp(const DemoApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class DemoApp extends StatelessWidget {
+  const DemoApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      title: 'SocialApp',
       debugShowCheckedModeBanner: false,
-      title: 'Facebook Preview',
       theme: ThemeData(
-        useMaterial3: false,
-        scaffoldBackgroundColor: const Color(0xFFF0F2F5),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF1877F2),
-        ),
+        colorSchemeSeed: const Color(0xFF1877F2),
+        useMaterial3: true,
+        scaffoldBackgroundColor: Colors.white,
       ),
-      home: const CreatePostPreview(),
+      home: const LoginScreen(),
+      routes: {'/home': (context) => const MainShell()},
     );
   }
 }
 
-class CreatePostPreview extends StatelessWidget {
-  const CreatePostPreview({super.key});
+class MainShell extends StatefulWidget {
+  const MainShell({super.key});
 
-  void _showMessage(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-  }
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  int _index = 0;
+
+  final int _friendRequests = 3;
+  final int _notifications = 12;
+
+  final List<Widget> _pages = const [
+    Center(child: Text('Home feed')),
+    Center(child: Text('Friends')),
+    Center(child: Text('Search')),
+    Center(child: Text('Reels')),
+    ProfileScreen(),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF0F2F5),
-
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 0.5,
-        title: const Text(
-          'Facebook',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 24,
-          ),
-        ),
+    final items = [
+      const NavItem(
+        icon: Icons.home_outlined,
+        activeIcon: Icons.home_rounded,
+        label: 'Home',
       ),
+      NavItem(
+        icon: Icons.people_outline_rounded,
+        activeIcon: Icons.people_alt_rounded,
+        label: 'Friends',
+        badgeCount: _friendRequests,
+      ),
+      const NavItem(
+        icon: Icons.search_outlined,
+        activeIcon: Icons.search_rounded,
+        label: 'Search',
+      ),
+      const NavItem(
+        icon: Icons.movie_outlined,
+        activeIcon: Icons.movie_rounded,
+        label: 'Reels',
+      ),
+      NavItem(
+        icon: Icons.person_outline_rounded,
+        activeIcon: Icons.person_rounded,
+        label: 'Menu',
+        badgeCount: _notifications,
+      ),
+    ];
 
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            CreatePostBox(
-              userName: 'Azzarqy',
-
-              onPost: (content) {
-                _showMessage(
-                  context,
-                  'Post berhasil dibuat: $content',
-                );
-              },
-
-              onPhotoTap: () {
-                _showMessage(context, 'Photo clicked');
-              },
-
-              onVideoTap: () {
-                _showMessage(context, 'Live video clicked');
-              },
-
-              onFeelingTap: () {
-                _showMessage(context, 'Feeling clicked');
-              },
-            ),
-          ],
+    return Scaffold(
+      body: IndexedStack(index: _index, children: _pages),
+      bottomNavigationBar: AnimatedNavTransitionOverlay(
+        currentIndex: _index,
+        itemCount: items.length,
+        child: AppBottomNavBar(
+          currentIndex: _index,
+          items: items,
+          onTap: (i) => setState(() => _index = i),
         ),
       ),
     );
