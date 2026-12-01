@@ -5,6 +5,8 @@ import '../models/post_model.dart';
 import '../widgets/posts/create_post_box.dart';
 import '../widgets/posts/post_tile.dart';
 
+import '../components/feed_list.dart';
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -64,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         title: const Text(
-          'Facebook',
+          'Untalk',
           style: TextStyle(
             fontSize: 27,
             fontWeight: FontWeight.bold,
@@ -90,6 +92,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const Divider(height: 1, thickness: 0.5, color: Color(0xFFEEEEEE)),
 
+          const Expanded(
+            child: FeedList(),
           Expanded(
             child: ListView(
               children: [
