@@ -7,6 +7,7 @@ import 'components/navbar.dart';
 import 'components/navbarAnim.dart';
 import 'screens/profile.dart';
 import 'screens/home_screen.dart';
+import 'components/clapperboard.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +73,7 @@ class _MainShellState extends State<MainShell> {
         icon: Icons.search_outlined,
         activeIcon: Icons.search_rounded,
         label: 'Search',
+        scanMotion: true,
       ),
       const NavItem(
         icon: Icons.movie_outlined,
@@ -85,6 +87,23 @@ class _MainShellState extends State<MainShell> {
         badgeCount: _notifications,
       ),
     ];
+
+  const NavItem(
+    icon: Icons.search_outlined,
+    activeIcon: Icons.search_rounded,
+    label: 'Search',
+    scanMotion: true,
+  );
+  NavItem(   // no const here
+    icon: Icons.movie_outlined,
+    activeIcon: Icons.movie_rounded,
+    label: 'Reels',
+    iconBuilder: (color, isActive) => ClapperboardIcon(
+      color: color,
+      filled: isActive,
+      play: isActive,
+    ),
+  );
 
     return Scaffold(
       body: IndexedStack(index: _index, children: _pages),

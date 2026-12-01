@@ -61,9 +61,14 @@ class _AnimatedNavTransitionOverlayState
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        const double iconSize = 27;     
+        const double barHeight = 56;    
+        const double borderWidth = 0.8; 
+
         final double itemWidth = constraints.maxWidth / widget.itemCount;
         final double homeCenterX = itemWidth * 0.5;
         final double friendCenterX = itemWidth * 1.5;
+        final double iconTop = borderWidth + (barHeight - iconSize) / 2;
 
         return Stack(
           clipBehavior: Clip.none,
@@ -78,20 +83,18 @@ class _AnimatedNavTransitionOverlayState
                 }
 
                 final currentX = Tween<double>(
-                  begin: homeCenterX - 12,
-                  end: friendCenterX - 12,
+                  begin: homeCenterX - iconSize / 2,
+                  end: friendCenterX - iconSize / 2,
                 ).evaluate(_slideAnimation);
 
                 return Positioned(
                   left: currentX,
-                  top: 10,
+                  top: iconTop,
                   child: Opacity(
-                    opacity:
-                        (_slideAnimation.value > 0.8 &&
-                            widget.currentIndex == 1)
-                        ? (1.0 - _slideAnimation.value) * 5
-                        : 1.0,
-                    child: Icon(Icons.person, color: activeColor, size: 24),
+                    opacity: (_slideAnimation.value > 0.8 && widget.currentIndex == 1)
+                      ? (1.0 - _slideAnimation.value) * 5
+                      : 1.0,
+                    child: Icon(Icons.person, color: activeColor, size: iconSize),
                   ),
                 );
               },
