@@ -89,54 +89,8 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Column(
         children: [
           const Storybar(),
-
           const Divider(height: 1, thickness: 0.5, color: Color(0xFFEEEEEE)),
-
-          const Expanded(
-            child: FeedList(),
-          Expanded(
-            child: ListView(
-              children: [
-                CreatePostBox(
-                  userName: _currentUserName,
-                  onPost: _addPost,
-                  onVideoTap: () {
-                    _showMessage('Live video feature coming soon!');
-                  },
-                  onPhotoTap: () {
-                    _showMessage('Photo feature coming soon!');
-                  },
-                  onFeelingTap: () {
-                    _showMessage('Feeling feature coming soon!');
-                  },
-                ),
-
-                if (_posts.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-                    child: Center(
-                      child: Text(
-                        'Your Feed Will Appear Here',
-                        style: TextStyle(color: Colors.grey, fontSize: 16),
-                      ),
-                    ),
-                  ),
-
-                ..._posts.map(
-                  (post) => PostTile(
-                    post: post,
-                    onLike: () => _toggleLike(post),
-                    onComment: () => {
-                      // _showMessage('Comment feature coming soon!'),
-                    },
-                    onShare: () {
-                      _showMessage('Share feature coming soon!');
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
+          const Expanded(child: FeedList()),
         ],
       ),
     );
