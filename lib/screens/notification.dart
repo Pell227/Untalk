@@ -1,12 +1,7 @@
 import 'package:flutter/material.dart';
-
 import '../components/notification.dart';
 import '../models/notification_model.dart';
 
-/// Page that lists every notification the user has.
-///
-/// Currently uses sample data. Replace [_loadNotifications] with a Firestore
-/// query when the backend side is ready.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -24,16 +19,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _items = _sampleData();
   }
 
-  // TODO: replace with a real Firestore fetch.
   Future<void> _loadNotifications() async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
     setState(() => _items = _sampleData());
   }
 
-  // ---------------------------------------------------------------------------
-  // Actions
-  // ---------------------------------------------------------------------------
   void _update(String id, NotificationModel Function(NotificationModel) fn) {
     setState(() {
       final i = _items.indexWhere((n) => n.id == id);
@@ -115,12 +106,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   void _onTapNotification(NotificationModel n) {
     _update(n.id, (x) => x.copyWith(isRead: true));
-    // TODO: navigate to the related post / profile depending on n.type.
   }
 
-  // ---------------------------------------------------------------------------
-  // UI
-  // ---------------------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
     final visible = _unreadOnly
@@ -131,7 +118,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final earlier = visible.where((n) => n.isRead).toList();
     final hasUnread = _items.any((n) => !n.isRead);
 
-    // Flat list of rows: String = section header, NotificationModel = tile.
     final rows = <Object>[
       if (fresh.isNotEmpty) ...['New', ...fresh],
       if (earlier.isNotEmpty) ...['Earlier', ...earlier],
@@ -254,7 +240,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildEmptyState() {
-    // Wrapped in a ListView so pull-to-refresh still works when empty.
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
@@ -284,9 +269,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Sample data (remove once connected to Firestore)
-  // ---------------------------------------------------------------------------
   List<NotificationModel> _sampleData() {
     final now = DateTime.now();
     return [

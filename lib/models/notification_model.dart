@@ -17,16 +17,13 @@ class NotificationModel {
   final String id;
   final NotificationType type;
 
-  /// Name of the person who triggered the notification.
   final String actorName;
   final String? actorAvatarUrl;
 
-  /// Optional snippet, e.g. the comment text or the post content.
   final String? preview;
   final DateTime createdAt;
   final bool isRead;
 
-  /// Only used when [type] is [NotificationType.friendRequest].
   final FriendRequestStatus requestStatus;
 
   const NotificationModel({

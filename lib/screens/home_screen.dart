@@ -1,10 +1,10 @@
+import 'package:facebook/screens/notification.dart';
 import 'package:flutter/material.dart';
 
 import '../components/storybar.dart';
 import '../models/post_model.dart';
 import '../widgets/posts/create_post_box.dart';
 import '../widgets/posts/post_tile.dart';
-import '../screens/notification.dart';
 
 import '../components/feed_list.dart';
 

@@ -1,12 +1,6 @@
 import 'package:flutter/material.dart';
-
 import '../models/notification_model.dart';
 
-/// A single row in the notifications list.
-///
-/// The tile is "dumb": it only displays [notification] and reports taps
-/// through callbacks. State changes (mark as read, accept request, ...) are
-/// handled by whoever owns the list.
 class NotificationTile extends StatelessWidget {
   final NotificationModel notification;
   final VoidCallback? onTap;
@@ -67,9 +61,6 @@ class NotificationTile extends StatelessWidget {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Message text: **Actor** action "preview"
-  // ---------------------------------------------------------------------------
   Widget _buildMessage() {
     final n = notification;
     const base = TextStyle(fontSize: 14.5, color: Colors.black87, height: 1.3);
@@ -77,7 +68,6 @@ class NotificationTile extends StatelessWidget {
 
     final hasPreview = n.preview != null && n.preview!.trim().isNotEmpty;
 
-    // System notifications have no human actor; the preview is the message.
     if (n.type == NotificationType.system) {
       return RichText(
         maxLines: 3,
@@ -136,9 +126,6 @@ class NotificationTile extends StatelessWidget {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Friend request: Confirm / Delete buttons, or the result once answered.
-  // ---------------------------------------------------------------------------
   Widget _buildRequestArea(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
 
@@ -206,9 +193,6 @@ class NotificationTile extends StatelessWidget {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Right side: "..." button, plus an unread dot underneath it.
-  // ---------------------------------------------------------------------------
   Widget _buildTrailing(Color primary) {
     return Column(
       children: [
@@ -229,9 +213,6 @@ class NotificationTile extends StatelessWidget {
   }
 }
 
-// =============================================================================
-// Avatar with a small icon in the corner showing the notification type.
-// =============================================================================
 class _AvatarWithBadge extends StatelessWidget {
   final NotificationModel notification;
   const _AvatarWithBadge({required this.notification});
@@ -306,9 +287,6 @@ class _AvatarWithBadge extends StatelessWidget {
   }
 }
 
-// =============================================================================
-// "5m", "3h", "2d", "4w" ... style timestamp.
-// =============================================================================
 String _timeAgo(DateTime time) {
   final diff = DateTime.now().difference(time);
 
