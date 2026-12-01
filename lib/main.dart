@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'firebase_options.dart';
 import 'screens/login_screen.dart';
@@ -20,14 +21,16 @@ class DemoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'SocialApp',
+      title: 'UNTALK',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorSchemeSeed: const Color(0xFF1877F2),
+        colorSchemeSeed: const Color(0xFFAB1FCA),
         useMaterial3: true,
         scaffoldBackgroundColor: Colors.white,
       ),
-      home: const LoginScreen(),
+      home: FirebaseAuth.instance.currentUser != null
+          ? const MainShell()
+          : const LoginScreen(),
       routes: {'/home': (context) => const MainShell()},
     );
   }

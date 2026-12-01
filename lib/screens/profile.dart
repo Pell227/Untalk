@@ -1,8 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import 'edit_profile.dart';
+import '../services/auth_service.dart';
 import '../utils/share_helper.dart';
+import 'edit_profile.dart';
 import 'login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -13,11 +14,19 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  final _authService = AuthService();
+
+  bool get _isEmailPasswordUser {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return false;
+    return user.providerData.any((info) => info.providerId == 'password');
+  }
+
   Future<void> _logout() async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Log out'),
+        title: const Text('Keluar dari UNTALK?'),
         content: const Text('Yakin ingin keluar dari akun?'),
         actions: [
           TextButton(
@@ -26,7 +35,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Log out', style: TextStyle(color: Colors.red)),
+            child: const Text(
+              'Log out',
+              style: TextStyle(
+                color: Color(0xFFF87572),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -34,10 +49,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (confirm != true) return;
 
-    await FirebaseAuth.instance.signOut();
+    await _authService.logout();
 
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
+    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (route) => false,
     );
@@ -58,7 +73,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           PopupMenuButton<String>(
             icon: const Icon(Icons.menu, color: Colors.black),
             onSelected: (value) {
-              if (value == 'edit') {
+              if (value == 'edit' || value == 'change_password') {
                 Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const EditProfileScreen()),
@@ -69,8 +84,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _logout();
               }
             },
-            itemBuilder: (context) => const [
-              PopupMenuItem(
+            itemBuilder: (context) => [
+              const PopupMenuItem(
                 value: 'edit',
                 child: Row(
                   children: [
@@ -80,7 +95,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              PopupMenuItem(
+              if (_isEmailPasswordUser)
+                const PopupMenuItem(
+                  value: 'change_password',
+                  child: Row(
+                    children: [
+                      Icon(Icons.lock_reset_outlined),
+                      SizedBox(width: 8),
+                      Text('Ganti Kata Sandi'),
+                    ],
+                  ),
+                ),
+              const PopupMenuItem(
                 value: 'share',
                 child: Row(
                   children: [
@@ -90,8 +116,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              PopupMenuDivider(),
-              PopupMenuItem(
+              const PopupMenuDivider(),
+              const PopupMenuItem(
                 value: 'logout',
                 child: Row(
                   children: [
@@ -141,24 +167,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 60),
 
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Pel',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const Text(
+                    Text(
                       '柯佳君',
                       style: TextStyle(fontSize: 14, color: Colors.grey),
                     ),
-                    const SizedBox(height: 6),
-                    const Text(
+                    SizedBox(height: 6),
+                    Text(
                       '"If, one day, you make it to our final destination, would you please leave flowers?"',
                       style: TextStyle(
                         fontStyle: FontStyle.italic,
@@ -175,51 +201,75 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const EditProfileScreen(),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const EditProfileScreen(),
+                              ),
+                            );
+                          },
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            color: Colors.white,
+                          ),
+                          label: const Text(
+                            'Edit Profile',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
                             ),
-                          );
-                        },
-                        icon: const Icon(
-                          Icons.edit_outlined,
-                          color: Colors.black,
-                        ),
-                        label: const Text(
-                          'Edit Profile',
-                          style: TextStyle(color: Colors.black),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 15),
                     Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          shareProfile('Pel');
-                        },
-                        icon: const Icon(
-                          Icons.share_outlined,
-                          color: Colors.black,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
+                          ),
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                        label: const Text(
-                          'Share Profile',
-                          style: TextStyle(color: Colors.black),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            shareProfile('Pel');
+                          },
+                          icon: const Icon(
+                            Icons.share_outlined,
+                            color: Colors.white,
+                          ),
+                          label: const Text(
+                            'Share Profile',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
                           ),
                         ),
                       ),
@@ -275,7 +325,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     color: Colors.grey[300],
                                     borderRadius: BorderRadius.circular(4),
                                   ),
-                                  // Ganti dengan Image.asset untuk foto grid
                                 );
                               },
                             ),
@@ -330,7 +379,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ],
                       ),
                       const SizedBox(height: 10),
-
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: Image.network(
@@ -341,7 +389,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-
                       const Text(
                         '"If, one day, you make it to our final destination..."',
                         style: TextStyle(
