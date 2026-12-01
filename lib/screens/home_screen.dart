@@ -4,6 +4,7 @@ import '../components/storybar.dart';
 import '../models/post_model.dart';
 import '../widgets/posts/create_post_box.dart';
 import '../widgets/posts/post_tile.dart';
+import '../screens/notification.dart';
 
 import '../components/feed_list.dart';
 
@@ -75,7 +76,12 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
-            onPressed: () {},
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const NotificationsScreen())
+              );
+            },
             icon: const Icon(Icons.favorite_border, color: Colors.black),
           ),
           IconButton(
