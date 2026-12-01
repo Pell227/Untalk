@@ -3,24 +3,66 @@ import 'package:firebase_auth/firebase_auth.dart';
 class AuthService {
   final _auth = FirebaseAuth.instance;
 
+  static final List _recentAccounts = [];
+
   Stream<User?> get authState => _auth.authStateChanges();
+  User? get currentUser => _auth.currentUser;
+  List get recentAccounts => List.unmodifiable(_recentAccounts);
 
-  Future<UserCredential> register(String email, String password) =>
-      _auth.createUserWithEmailAndPassword(email: email, password: password);
+  void saveCurrentAccountToHistory() {
+    final user = _auth.currentUser;
+    if (user == null) return;
 
-  Future<UserCredential> login(String email, String password) =>
-      _auth.signInWithEmailAndPassword(email: email, password: password);
+    final email = user.email ?? '';
+    if (email.isEmpty) return;
 
-  Future<UserCredential> signInWithGoogle() =>
-      _auth.signInWithProvider(GoogleAuthProvider());
+    _recentAccounts.removeWhere((acc) => acc['email'] == email);
+    _recentAccounts.insert(0, {
+      'email': email,
+      'name': (user.displayName != null && user.displayName!.isNotEmpty)
+          ? user.displayName!
+          : email.split('@').first,
+    });
+  }
 
-  Future<UserCredential> signInWithFacebook() =>
-      _auth.signInWithProvider(FacebookAuthProvider());
+  Future<UserCredential> register(String email, String password) async {
+    final cred = await _auth.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+    saveCurrentAccountToHistory();
+    return cred;
+  }
 
-  Future<UserCredential> signInWithX() =>
-      _auth.signInWithProvider(TwitterAuthProvider());
+  Future<UserCredential> login(String email, String password) async {
+    final cred = await _auth.signInWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+    saveCurrentAccountToHistory();
+    return cred;
+  }
 
-  // Tambahkan di sini (sebelum logout)
+  Future<UserCredential> signInWithGoogle() async {
+    final provider = GoogleAuthProvider()
+      ..setCustomParameters({'prompt': 'select_account'});
+    final cred = await _auth.signInWithProvider(provider);
+    saveCurrentAccountToHistory();
+    return cred;
+  }
+
+  Future<UserCredential> signInWithFacebook() async {
+    final cred = await _auth.signInWithProvider(FacebookAuthProvider());
+    saveCurrentAccountToHistory();
+    return cred;
+  }
+
+  Future<UserCredential> signInWithX() async {
+    final cred = await _auth.signInWithProvider(TwitterAuthProvider());
+    saveCurrentAccountToHistory();
+    return cred;
+  }
+
   Future<void> resetPassword(String email) =>
       _auth.sendPasswordResetEmail(email: email);
 

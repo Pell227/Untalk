@@ -1,10 +1,8 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../services/auth_service.dart';
+import '../components/account_actions_widget.dart';
 import '../utils/share_helper.dart';
 import 'edit_profile.dart';
-import 'login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -14,50 +12,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final _authService = AuthService();
-
-  bool get _isEmailPasswordUser {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return false;
-    return user.providerData.any((info) => info.providerId == 'password');
-  }
-
-  Future<void> _logout() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Keluar dari UNTALK?'),
-        content: const Text('Yakin ingin keluar dari akun?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
-              'Log out',
-              style: TextStyle(
-                color: Color(0xFFF87572),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm != true) return;
-
-    await _authService.logout();
-
-    if (!mounted) return;
-    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -73,19 +27,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           PopupMenuButton<String>(
             icon: const Icon(Icons.menu, color: Colors.black),
             onSelected: (value) {
-              if (value == 'edit' || value == 'change_password') {
+              if (value == 'edit') {
                 Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const EditProfileScreen()),
                 );
               } else if (value == 'share') {
                 shareProfile('Pel');
-              } else if (value == 'logout') {
-                _logout();
+              } else if (value == 'account') {
+                AccountActionsWidget.show(context);
               }
             },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
+            itemBuilder: (context) => const [
+              PopupMenuItem(
                 value: 'edit',
                 child: Row(
                   children: [
@@ -95,18 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              if (_isEmailPasswordUser)
-                const PopupMenuItem(
-                  value: 'change_password',
-                  child: Row(
-                    children: [
-                      Icon(Icons.lock_reset_outlined),
-                      SizedBox(width: 8),
-                      Text('Ganti Kata Sandi'),
-                    ],
-                  ),
-                ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'share',
                 child: Row(
                   children: [
@@ -116,14 +59,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: 'logout',
+              PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'account',
                 child: Row(
                   children: [
-                    Icon(Icons.logout, color: Colors.red),
+                    Icon(
+                      Icons.manage_accounts_outlined,
+                      color: Color(0xFFAB1FCA),
+                    ),
                     SizedBox(width: 8),
-                    Text('Log out', style: TextStyle(color: Colors.red)),
+                    Text(
+                      'Pengaturan Akun & Logout',
+                      style: TextStyle(
+                        color: Color(0xFFAB1FCA),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ],
                 ),
               ),
