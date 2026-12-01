@@ -4,7 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../main.dart';
-import 'login_screen.dart';
+import 'welcome_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -16,20 +16,15 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  
-  // Animasi untuk masing-masing huruf U-N-T-A-L-K (6 huruf)
-  final List<Animation<double>> _letterScales = [];
-  final List<Animation<double>> _letterYOffsets = [];
-  final List<Animation<double>> _letterFades = [];
 
-  // Animasi untuk partikel sparkles (percikan kecil)
-  late final Animation<double> _sparkleAnimation;
+  final List _letterScales = [];
+  final List _letterYOffsets = [];
+  final List _letterFades = [];
 
-  // Animasi untuk garis bawah gradasi
-  late final Animation<double> _lineWidthAnimation;
+  late final Animation _sparkleAnimation;
+  late final Animation _lineWidthAnimation;
 
-  // Nama aplikasi dipisahkan agar bisa dianimasikan per huruf
-  final List<String> _letters = ['U', 'N', 'T', 'A', 'L', 'K'];
+  final List _letters = ['U', 'N', 'T', 'A', 'L', 'K'];
 
   Timer? _navTimer;
 
@@ -42,15 +37,13 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 2000),
     );
 
-    // 1. Membuat animasi beruntun (Staggered) per huruf
     const int count = 6;
     for (int i = 0; i < count; i++) {
-      // Waktu mulai & selesai animasi tiap huruf (selisih 0.08 detik)
       final double start = (i * 0.08).clamp(0.0, 0.4);
       final double end = (start + 0.45).clamp(0.0, 0.85);
 
       _letterFades.add(
-        Tween<double>(begin: 0.0, end: 1.0).animate(
+        Tween(begin: 0.0, end: 1.0).animate(
           CurvedAnimation(
             parent: _controller,
             curve: Interval(start, end - 0.1, curve: Curves.easeOut),
@@ -59,7 +52,7 @@ class _SplashScreenState extends State<SplashScreen>
       );
 
       _letterScales.add(
-        Tween<double>(begin: 0.2, end: 1.0).animate(
+        Tween(begin: 0.2, end: 1.0).animate(
           CurvedAnimation(
             parent: _controller,
             curve: Interval(start, end, curve: Curves.elasticOut),
@@ -68,7 +61,7 @@ class _SplashScreenState extends State<SplashScreen>
       );
 
       _letterYOffsets.add(
-        Tween<double>(begin: -80.0, end: 0.0).animate(
+        Tween(begin: -80.0, end: 0.0).animate(
           CurvedAnimation(
             parent: _controller,
             curve: Interval(start, end, curve: Curves.elasticOut),
@@ -77,35 +70,37 @@ class _SplashScreenState extends State<SplashScreen>
       );
     }
 
-    // 2. Animasi partikel (sparkles) saat huruf-huruf mulai lengkap
-    _sparkleAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+    _sparkleAnimation = Tween(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
         curve: const Interval(0.4, 0.95, curve: Curves.easeOutBack),
       ),
     );
 
-    // 3. Animasi garis bawah gradasi (mulai di tengah jalan)
-    _lineWidthAnimation = Tween<double>(begin: 0.0, end: 160.0).animate(
+    _lineWidthAnimation = Tween(begin: 0.0, end: 160.0).animate(
       CurvedAnimation(
         parent: _controller,
         curve: const Interval(0.5, 0.95, curve: Curves.fastOutSlowIn),
       ),
     );
 
-    // Jalankan seluruh rangkaian animasi
     _controller.forward();
 
-    // Berpindah ke halaman Login / Home setelah 3 detik
     _navTimer = Timer(const Duration(milliseconds: 3000), _goToNextScreen);
   }
 
-  void _goToNextScreen() {
+  Future<void> _goToNextScreen() async {
     if (!mounted) return;
 
-    final isLoggedIn = FirebaseAuth.instance.currentUser != null;
+    // Pastikan Firebase selesai membaca sesi login tersimpan di perangkat
+    final User? savedUser = FirebaseAuth.instance.currentUser ??
+        await FirebaseAuth.instance.authStateChanges().first;
+
+    if (!mounted) return;
+
+    // Jika masih ada sesi aktif (belum logout), langsung masuk ke Home (MainShell)
     final Widget nextPage =
-        isLoggedIn ? const MainShell() : const LoginScreen();
+        savedUser != null ? const MainShell() : const WelcomeScreen();
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
@@ -131,7 +126,6 @@ class _SplashScreenState extends State<SplashScreen>
       backgroundColor: Colors.white,
       body: Stack(
         children: [
-          // Background Glow Lembut (Kiri Atas & Kanan Bawah)
           Positioned(
             top: -90,
             left: -90,
@@ -156,8 +150,6 @@ class _SplashScreenState extends State<SplashScreen>
               ),
             ),
           ),
-
-          // Area Tengah (Animasi Huruf & Garis & Partikel)
           Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -166,33 +158,40 @@ class _SplashScreenState extends State<SplashScreen>
                   alignment: Alignment.center,
                   clipBehavior: Clip.none,
                   children: [
-                    // Partikel Sparkles (Kilatan Letupan Kecil di Sekitar Teks)
                     AnimatedBuilder(
                       animation: _sparkleAnimation,
                       builder: (context, child) {
+                        final double rawVal =
+                            (_sparkleAnimation.value as num).toDouble();
                         return Opacity(
-                          opacity: _sparkleAnimation.value,
+                          opacity: rawVal.clamp(0.0, 1.0),
                           child: Transform.scale(
-                            scale: _sparkleAnimation.value,
+                            scale: rawVal,
                             child: const _SparklesPainter(),
                           ),
                         );
                       },
                     ),
-
-                    // Tulisan UNTALK berantai/cascading
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: List.generate(_letters.length, (index) {
                         return AnimatedBuilder(
                           animation: _controller,
                           builder: (context, child) {
+                            final double fadeVal =
+                                (_letterFades[index].value as num).toDouble();
+                            final double yVal =
+                                (_letterYOffsets[index].value as num)
+                                    .toDouble();
+                            final double scaleVal =
+                                (_letterScales[index].value as num).toDouble();
+
                             return Opacity(
-                              opacity: _letterFades[index].value,
+                              opacity: fadeVal.clamp(0.0, 1.0),
                               child: Transform.translate(
-                                offset: Offset(0, _letterYOffsets[index].value),
+                                offset: Offset(0, yVal),
                                 child: Transform.scale(
-                                  scale: _letterScales[index].value,
+                                  scale: scaleVal,
                                   child: ShaderMask(
                                     blendMode: BlendMode.srcIn,
                                     shaderCallback: (bounds) =>
@@ -204,7 +203,12 @@ class _SplashScreenState extends State<SplashScreen>
                                           begin: Alignment.centerLeft,
                                           end: Alignment.centerRight,
                                         ).createShader(
-                                          Rect.fromLTWH(0, 0, bounds.width, bounds.height),
+                                          Rect.fromLTWH(
+                                            0,
+                                            0,
+                                            bounds.width,
+                                            bounds.height,
+                                          ),
                                         ),
                                     child: Text(
                                       _letters[index],
@@ -232,14 +236,14 @@ class _SplashScreenState extends State<SplashScreen>
                   ],
                 ),
                 const SizedBox(height: 12),
-
-                // Garis bawah gradasi yang memanjang dari tengah
                 AnimatedBuilder(
                   animation: _lineWidthAnimation,
                   builder: (context, child) {
+                    final double widthVal =
+                        (_lineWidthAnimation.value as num).toDouble();
                     return Container(
                       height: 4.5,
-                      width: _lineWidthAnimation.value,
+                      width: widthVal.clamp(0.0, 160.0),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(10),
                         gradient: const LinearGradient(
@@ -268,7 +272,6 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-// Custom Painter untuk letupan partikel kilatan agar layar nampak hidup
 class _SparklesPainter extends StatelessWidget {
   const _SparklesPainter();
 
@@ -285,25 +288,23 @@ class _SparkleArt extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()..style = PaintingStyle.fill;
-    final r = math.Random(12); // Supaya posisi percikan tidak acak bergoyang-goyang
+    final r = math.Random(12);
 
-    final colors = [
-      const Color(0xFFAB1FCA),
-      const Color(0xFFF87572),
+    const colors = [
+      Color(0xFFAB1FCA),
+      Color(0xFFF87572),
       Colors.orange,
     ];
 
     for (int i = 0; i < 18; i++) {
       paint.color = colors[i % colors.length];
       final angle = r.nextDouble() * 2 * math.pi;
-      // Membentuk pancaran lingkaran partikel ke luar
       final radius = 50 + r.nextDouble() * 55;
       final x = size.width / 2 + math.cos(angle) * radius;
       final y = size.height / 2 + math.sin(angle) * radius - 15;
 
       final pSize = 2 + r.nextDouble() * 4.5;
-      
-      // Menggambar bentuk sparkling bintang & lingkaran mini
+
       if (i % 2 == 0) {
         final path = Path();
         path.moveTo(x, y - pSize);
