@@ -633,7 +633,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           body: SafeArea(
             top: false,
-            child: Column(
+            child: ListView(
+              padding: EdgeInsets.zero,
               children: [
                 const Storybar(),
                 Divider(
@@ -651,23 +652,27 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                Expanded(
-                  child: _isLoadingPosts
-                      ? Center(
-                          child: CircularProgressIndicator(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF1877F2),
-                          ),
-                        )
-                      : FeedList(
-                          posts: _posts,
-                          onLike: _toggleLike,
-                          onSave: _toggleSave,
-                          onDelete: _deletePost,
-                          currentUserName: _currentUserName,
-                        ),
-                ),
+                if (_isLoadingPosts)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 40,
+                    ),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: isDark
+                            ? Colors.white
+                            : const Color(0xFF1877F2),
+                      ),
+                    ),
+                  )
+                else
+                  FeedList(
+                    posts: _posts,
+                    onLike: _toggleLike,
+                    onSave: _toggleSave,
+                    onDelete: _deletePost,
+                    currentUserName: _currentUserName,
+                  ),
               ],
             ),
           ),

@@ -31,16 +31,22 @@ class FeedList extends StatelessWidget {
 
         if (posts.isEmpty) {
           return Center(
-            child: Text(
-              'Belum ada postingan. Jadilah yang pertama!',
-              style: TextStyle(
-                color: isDark ? Colors.white70 : Colors.black87,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 30),
+              child: Text(
+                'Belum ada postingan. Jadilah yang pertama!',
+                style: TextStyle(
+                  color: isDark ? Colors.white70 : Colors.black87,
+                ),
               ),
             ),
           );
         }
 
         return ListView.builder(
+          shrinkWrap: true,
+          primary: false,
+          physics: const NeverScrollableScrollPhysics(),
           padding: EdgeInsets.zero,
           itemCount: posts.length,
           itemBuilder: (context, index) {
