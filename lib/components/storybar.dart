@@ -204,6 +204,8 @@ class _StorybarState extends State<Storybar> {
       final hasViewed = viewedBy is List &&
           viewedBy.map((e) => e.toString()).contains(currentUserId);
 
+      final createdAt = data['createdAt'];
+
       grouped.putIfAbsent(userId, () {
         final name = (data['username'] ??
                 data['name'] ??
@@ -219,6 +221,7 @@ class _StorybarState extends State<Storybar> {
           'avatarUrl': data['avatarUrl'],
           'isMe': userId == currentUserId,
           'isViewed': true,
+          'latestCreatedAt': createdAt,
           'items': <Map<String, dynamic>>[],
         };
       });
@@ -234,24 +237,32 @@ class _StorybarState extends State<Storybar> {
         'mediaUrl': data['mediaUrl'],
         'storagePath': data['storagePath'],
         'caption': data['caption'] ?? '',
-        'createdAt': data['createdAt'],
+        'createdAt': createdAt,
         'expiresAt': data['expiresAt'],
         'reactions': data['reactions'] ?? <String>[],
         'viewedBy': viewedBy ?? <String>[],
       });
+
+      final latestCreatedAt =
+          grouped[userId]!['latestCreatedAt'] as Timestamp?;
+
+      if (createdAt is Timestamp &&
+          (latestCreatedAt == null ||
+              createdAt.compareTo(latestCreatedAt) > 0)) {
+        grouped[userId]!['latestCreatedAt'] = createdAt;
+      }
 
       if (!hasViewed) {
         grouped[userId]!['isViewed'] = false;
       }
     }
 
-    final myId = currentUserId;
-
-    grouped.putIfAbsent(myId, () {
+    grouped.putIfAbsent(currentUserId, () {
       return {
         ...currentUser,
         'isMe': true,
         'isViewed': true,
+        'latestCreatedAt': Timestamp(0, 0),
         'items': <Map<String, dynamic>>[],
       };
     });
@@ -259,9 +270,29 @@ class _StorybarState extends State<Storybar> {
     final result = grouped.values.toList();
 
     result.sort((a, b) {
-      if (a['isMe'] == true) return -1;
-      if (b['isMe'] == true) return 1;
-      return 0;
+      if (a['isMe'] == true && b['isMe'] != true) {
+        return -1;
+      }
+
+      if (b['isMe'] == true && a['isMe'] != true) {
+        return 1;
+      }
+
+      final aViewed = a['isViewed'] == true;
+      final bViewed = b['isViewed'] == true;
+
+      if (aViewed != bViewed) {
+        return aViewed ? 1 : -1;
+      }
+
+      final aTime = a['latestCreatedAt'] as Timestamp?;
+      final bTime = b['latestCreatedAt'] as Timestamp?;
+
+      if (aTime == null || bTime == null) {
+        return 0;
+      }
+
+      return bTime.compareTo(aTime);
     });
 
     return result;
