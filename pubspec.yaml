@@ -43,6 +43,7 @@ dependencies:
   flutter_facebook_auth: ^7.3.3
   flutter_dotenv: ^5.1.0
   flutter_image_compress: ^2.4.0
+  supabase_flutter: ^2.18.3
 
 dev_dependencies:
   flutter_test:
