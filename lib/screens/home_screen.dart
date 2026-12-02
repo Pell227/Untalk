@@ -1,4 +1,3 @@
-
 import 'package:facebook/screens/notification.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,7 +11,6 @@ import '../services/supabase_storage_service.dart';
 import '../utils/theme_controller.dart';
 import '../widgets/posts/create_post_box.dart';
 import 'create_post_screen.dart';
-import 'create_story_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -33,89 +31,31 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _isLoadingPosts = true;
 
+  String? _profileName;
+  String? _profileAvatar;
+
   User? get _currentUser => _auth.currentUser;
 
-  String _currentUserName = 'Pengguna';
-  String? _currentUserAvatar;
-
-  String _firstNonEmpty(
-    List<String?> values, {
-    String fallback = '',
-  }) {
-    for (final value in values) {
-      final cleanedValue = value?.trim();
-
-      if (cleanedValue != null && cleanedValue.isNotEmpty) {
-        return cleanedValue;
-      }
+  String get _currentUserName {
+    if (_profileName != null && _profileName!.trim().isNotEmpty) {
+      return _profileName!;
     }
 
-    return fallback;
+    final displayName = _currentUser?.displayName;
+
+    if (displayName != null && displayName.trim().isNotEmpty) {
+      return displayName;
+    }
+
+    return _currentUser?.email?.split('@').first ?? 'Pengguna';
   }
 
-  Future<void> _loadCurrentUserProfile() async {
-    final user = _currentUser;
-
-    if (user == null) return;
-
-    try {
-      final snapshot = await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .get();
-
-      final data = snapshot.data() ?? {};
-
-      final username = data['username']?.toString();
-      final name = data['name']?.toString();
-      final displayName = data['displayName']?.toString();
-
-      final photoUrl = data['photoUrl']?.toString();
-      final avatarUrl = data['avatarUrl']?.toString();
-
-      final resolvedName = _firstNonEmpty(
-        [
-          username,
-          name,
-          displayName,
-          user.displayName,
-          user.email?.split('@').first,
-        ],
-        fallback: 'Pengguna',
-      );
-
-      final resolvedAvatar = _firstNonEmpty(
-        [
-          photoUrl,
-          avatarUrl,
-          user.photoURL,
-        ],
-      );
-
-      if (!mounted || _currentUser?.uid != user.uid) return;
-
-      setState(() {
-        _currentUserName = resolvedName;
-        _currentUserAvatar =
-            resolvedAvatar.isEmpty ? null : resolvedAvatar;
-      });
-    } catch (error) {
-      debugPrint('Gagal mengambil profil pengguna: $error');
-
-      if (!mounted) return;
-
-      setState(() {
-        _currentUserName = _firstNonEmpty(
-          [
-            user.displayName,
-            user.email?.split('@').first,
-          ],
-          fallback: 'Pengguna',
-        );
-
-        _currentUserAvatar = user.photoURL;
-      });
+  String? get _currentUserAvatar {
+    if (_profileAvatar != null && _profileAvatar!.trim().isNotEmpty) {
+      return _profileAvatar;
     }
+
+    return _currentUser?.photoURL;
   }
 
   CollectionReference<Map<String, dynamic>> get _userLikedPosts {
@@ -137,6 +77,110 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadCurrentUserProfile();
     _loadPosts();
+  }
+
+  Future<void> _loadCurrentUserProfile() async {
+    final user = _currentUser;
+
+    if (user == null) return;
+
+    try {
+      final doc = await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .get();
+
+      final data = doc.data();
+
+      if (data != null) {
+        final name = data['name']?.toString();
+        final altName = data['altName']?.toString();
+        final photoUrl = data['photoUrl']?.toString();
+        final avatarUrl = data['avatarUrl']?.toString();
+
+        final resolvedName =
+            name != null && name.trim().isNotEmpty
+                ? name
+                : altName != null && altName.trim().isNotEmpty
+                    ? altName
+                    : user.displayName;
+
+        final resolvedAvatar =
+            photoUrl != null && photoUrl.trim().isNotEmpty
+                ? photoUrl
+                : avatarUrl != null && avatarUrl.trim().isNotEmpty
+                    ? avatarUrl
+                    : user.photoURL;
+
+        if (!mounted) return;
+
+        setState(() {
+          _profileName = resolvedName;
+          _profileAvatar = resolvedAvatar;
+        });
+      }
+    } catch (error) {
+      debugPrint('Gagal mengambil profil pengguna: $error');
+    }
+  }
+
+  Future<String> _getPostUserName(User user) async {
+    try {
+      final doc = await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .get();
+
+      final data = doc.data();
+
+      final name = data?['name']?.toString();
+      final altName = data?['altName']?.toString();
+
+      if (name != null && name.trim().isNotEmpty) {
+        return name;
+      }
+
+      if (altName != null && altName.trim().isNotEmpty) {
+        return altName;
+      }
+
+      if (user.displayName != null &&
+          user.displayName!.trim().isNotEmpty) {
+        return user.displayName!;
+      }
+
+      return user.email?.split('@').first ?? 'Pengguna';
+    } catch (error) {
+      return user.displayName ??
+          user.email?.split('@').first ??
+          'Pengguna';
+    }
+  }
+
+  Future<String?> _getPostUserAvatar(User user) async {
+    try {
+      final doc = await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .get();
+
+      final data = doc.data();
+
+      final photoUrl = data?['photoUrl']?.toString();
+      final avatarUrl = data?['avatarUrl']?.toString();
+
+      if (photoUrl != null && photoUrl.trim().isNotEmpty) {
+        return photoUrl;
+      }
+
+      if (avatarUrl != null && avatarUrl.trim().isNotEmpty) {
+        return avatarUrl;
+      }
+
+      return user.photoURL;
+    } catch (error) {
+      return user.photoURL;
+    }
   }
 
   Future<void> _openCreatePost() async {
@@ -161,28 +205,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
-  }
-
-  Future<void> _openCreateStory() async {
-    final user = _currentUser;
-
-    if (user == null) {
-      _showMessage('Silakan login terlebih dahulu.');
-      return;
-    }
-
-    final result = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const CreateStoryScreen(),
-      ),
-    );
-
-    if (!mounted) return;
-
-    if (result == true) {
-      _showMessage('Story berhasil dibagikan!');
-    }
   }
 
   void _showCreateMenu() {
@@ -280,7 +302,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       onTap: () {
                         Navigator.pop(sheetContext);
-                        _openCreateStory();
+                        _showMessage(
+                          'Fitur pembuatan Story akan ditambahkan.',
+                        );
                       },
                     ),
                     ListTile(
@@ -389,9 +413,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     try {
-      await _loadCurrentUserProfile();
-
-      if (!mounted) return;
+      final postUserName = await _getPostUserName(user);
+      final postUserAvatar = await _getPostUserAvatar(user);
 
       final List<Map<String, String>> uploadedMedia =
           mediaPaths.isEmpty
@@ -409,8 +432,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final post = PostModel(
         id: '',
         userId: user.uid,
-        userName: _currentUserName,
-        avatarUrl: _currentUserAvatar,
+        userName: postUserName,
+        avatarUrl: postUserAvatar,
         content: content.trim(),
         media: uploadedMedia,
         imageUrls: imageUrls,
@@ -710,14 +733,35 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               tooltip: 'Buat konten',
             ),
-            title: Text(
-              'Untalk',
-              style: TextStyle(
-                fontSize: 27,
-                fontWeight: FontWeight.bold,
-                color: textColor,
-              ),
-            ),
+            title: isDark
+                ? const Text(
+                    'Untalk',
+                    style: TextStyle(
+                      fontSize: 27,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  )
+                : ShaderMask(
+                    shaderCallback: (bounds) {
+                      return const LinearGradient(
+                        colors: [
+                          Color(0xFFAB1FCA),
+                          Color(0xFFF87572),
+                        ],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                      ).createShader(bounds);
+                    },
+                    child: const Text(
+                      'Untalk',
+                      style: TextStyle(
+                        fontSize: 27,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
             actions: [
               IconButton(
                 onPressed: () {
