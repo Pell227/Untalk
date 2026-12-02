@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'firebase_options.dart';
 import 'components/navbar.dart';
@@ -11,6 +12,9 @@ import 'components/chat_bird.dart';
 import 'screens/splash_screen.dart';
 import 'screens/profile.dart';
 import 'screens/home_screen.dart';
+import 'screens/friend_screen.dart';
+import 'screens/reels_screen.dart';
+import 'components/clapperboard.dart';
 import 'screens/chat_list.dart';
 
 import 'models/chat_model.dart';
@@ -20,6 +24,7 @@ import 'utils/theme_controller.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await dotenv.load(fileName: '.env');
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const DemoApp());
 }
@@ -75,7 +80,7 @@ class _MainShellState extends State<MainShell> {
     HomeScreen(),
     Center(child: Text('Friends')),
     Center(child: Text('Search')),
-    Center(child: Text('Reels')),
+    ReelsScreen(),
     ProfileScreen(),
   ];
 
