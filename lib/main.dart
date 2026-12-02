@@ -42,7 +42,7 @@ Future<void> main() async {
     );
   }
 
-  await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
+  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
 
   runApp(const DemoApp());
 }
@@ -59,7 +59,6 @@ class DemoApp extends StatelessWidget {
           title: 'UNTALK',
           debugShowCheckedModeBanner: false,
           themeMode: mode,
-
           theme: ThemeData(
             colorSchemeSeed: const Color(0xFFAB1FCA),
             useMaterial3: true,
@@ -67,7 +66,6 @@ class DemoApp extends StatelessWidget {
             scaffoldBackgroundColor: const Color(0xFFD1E3E1),
             cardColor: Colors.white,
           ),
-
           darkTheme: ThemeData(
             colorSchemeSeed: const Color(0xFFAB1FCA),
             useMaterial3: true,
@@ -75,9 +73,7 @@ class DemoApp extends StatelessWidget {
             scaffoldBackgroundColor: const Color(0xFF121212),
             cardColor: const Color(0xFF1E1E1E),
           ),
-
           home: const SplashScreen(),
-
           routes: {'/home': (context) => const MainShell()},
         );
       },
@@ -133,21 +129,18 @@ class _MainShellState extends State<MainShell> {
         activeIcon: Icons.home_rounded,
         label: 'Home',
       ),
-
       NavItem(
         icon: Icons.people_outline_rounded,
         activeIcon: Icons.people_alt_rounded,
         label: 'Friends',
         badgeCount: _friendRequests,
       ),
-
       const NavItem(
         icon: Icons.search_outlined,
         activeIcon: Icons.search_rounded,
         label: 'Search',
         scanMotion: true,
       ),
-
       NavItem(
         icon: Icons.movie_outlined,
         activeIcon: Icons.movie_rounded,
@@ -155,7 +148,6 @@ class _MainShellState extends State<MainShell> {
         iconBuilder: (color, isActive) =>
             ClapperboardIcon(color: color, filled: isActive, play: isActive),
       ),
-
       NavItem(
         icon: Icons.person_outline_rounded,
         activeIcon: Icons.person_rounded,
@@ -170,8 +162,6 @@ class _MainShellState extends State<MainShell> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          IndexedStack(index: _index, children: _pages),
-
           IndexedStack(
             index: _index,
             children: [
@@ -185,7 +175,6 @@ class _MainShellState extends State<MainShell> {
           _buildBird(items.length),
         ],
       ),
-
       bottomNavigationBar: SafeArea(
         top: false,
         child: AnimatedNavTransitionOverlay(

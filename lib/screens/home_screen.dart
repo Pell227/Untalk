@@ -11,16 +11,13 @@ import '../services/supabase_storage_service.dart';
 import '../utils/theme_controller.dart';
 import '../widgets/posts/create_post_box.dart';
 import 'create_post_screen.dart';
-<<<<<<< HEAD
+import 'create_reels_screen.dart';
 import 'create_story_screen.dart';
 import 'edit_post_screen.dart';
-=======
-import 'create_reels_screen.dart';
 import 'reels_screen.dart';
 
 typedef _Json = Map<String, dynamic>;
 typedef _MediaItem = Map<String, String>;
->>>>>>> 8df7173fb051cd801bd9f37f3cc9b7fb271553eb
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -30,58 +27,63 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final List<PostModel> _posts = [];
+  final List<PostModel> _posts = <PostModel>[];
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-
   final MediaFirestoreService _mediaService = MediaFirestoreService();
   final SupabaseStorageService _storageService = SupabaseStorageService();
 
   bool _isLoadingPosts = true;
-
   String? _profileName;
   String? _profileAvatar;
 
   User? get _currentUser => _auth.currentUser;
 
   String get _currentUserName {
-    if (_profileName != null && _profileName!.trim().isNotEmpty) {
-      return _profileName!;
+    final profileName = _profileName;
+    if (profileName != null && profileName.trim().isNotEmpty) {
+      return profileName;
     }
 
-<<<<<<< HEAD
     final displayName = _currentUser?.displayName;
-
     if (displayName != null && displayName.trim().isNotEmpty) {
       return displayName;
     }
 
     return _currentUser?.email?.split('@').first ?? 'Pengguna';
-=======
-    return name != null && name.trim().isNotEmpty ? name : 'Pengguna';
->>>>>>> 8df7173fb051cd801bd9f37f3cc9b7fb271553eb
   }
 
   String? get _currentUserAvatar {
-    if (_profileAvatar != null && _profileAvatar!.trim().isNotEmpty) {
-      return _profileAvatar;
+    final profileAvatar = _profileAvatar;
+    if (profileAvatar != null && profileAvatar.trim().isNotEmpty) {
+      return profileAvatar;
     }
 
     return _currentUser?.photoURL;
   }
 
   CollectionReference<_Json> get _userLikedPosts {
+    final user = _currentUser;
+    if (user == null) {
+      throw StateError('Pengguna belum login.');
+    }
+
     return _firestore
         .collection('users')
-        .doc(_currentUser!.uid)
+        .doc(user.uid)
         .collection('likedPosts');
   }
 
   CollectionReference<_Json> get _userSavedPosts {
+    final user = _currentUser;
+    if (user == null) {
+      throw StateError('Pengguna belum login.');
+    }
+
     return _firestore
         .collection('users')
-        .doc(_currentUser!.uid)
+        .doc(user.uid)
         .collection('savedPosts');
   }
 
@@ -94,44 +96,35 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadCurrentUserProfile() async {
     final user = _currentUser;
-
     if (user == null) return;
 
     try {
-      final doc = await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .get();
+      final document = await _firestore.collection('users').doc(user.uid).get();
+      final data = document.data();
+      if (data == null) return;
 
-      final data = doc.data();
+      final name = data['name']?.toString();
+      final altName = data['altName']?.toString();
+      final photoUrl = data['photoUrl']?.toString();
+      final avatarUrl = data['avatarUrl']?.toString();
 
-      if (data != null) {
-        final name = data['name']?.toString();
-        final altName = data['altName']?.toString();
-        final photoUrl = data['photoUrl']?.toString();
-        final avatarUrl = data['avatarUrl']?.toString();
+      final resolvedName = name != null && name.trim().isNotEmpty
+          ? name
+          : altName != null && altName.trim().isNotEmpty
+          ? altName
+          : user.displayName;
 
-        final resolvedName =
-            name != null && name.trim().isNotEmpty
-                ? name
-                : altName != null && altName.trim().isNotEmpty
-                    ? altName
-                    : user.displayName;
+      final resolvedAvatar = photoUrl != null && photoUrl.trim().isNotEmpty
+          ? photoUrl
+          : avatarUrl != null && avatarUrl.trim().isNotEmpty
+          ? avatarUrl
+          : user.photoURL;
 
-        final resolvedAvatar =
-            photoUrl != null && photoUrl.trim().isNotEmpty
-                ? photoUrl
-                : avatarUrl != null && avatarUrl.trim().isNotEmpty
-                    ? avatarUrl
-                    : user.photoURL;
-
-        if (!mounted) return;
-
-        setState(() {
-          _profileName = resolvedName;
-          _profileAvatar = resolvedAvatar;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _profileName = resolvedName;
+        _profileAvatar = resolvedAvatar;
+      });
     } catch (error) {
       debugPrint('Gagal mengambil profil pengguna: $error');
     }
@@ -139,78 +132,55 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<String> _getPostUserName(User user) async {
     try {
-      final doc = await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .get();
-
-      final data = doc.data();
-
+      final document = await _firestore.collection('users').doc(user.uid).get();
+      final data = document.data();
       final name = data?['name']?.toString();
       final altName = data?['altName']?.toString();
 
-      if (name != null && name.trim().isNotEmpty) {
-        return name;
-      }
+      if (name != null && name.trim().isNotEmpty) return name;
+      if (altName != null && altName.trim().isNotEmpty) return altName;
 
-      if (altName != null && altName.trim().isNotEmpty) {
-        return altName;
-      }
-
-      if (user.displayName != null &&
-          user.displayName!.trim().isNotEmpty) {
-        return user.displayName!;
+      final displayName = user.displayName;
+      if (displayName != null && displayName.trim().isNotEmpty) {
+        return displayName;
       }
 
       return user.email?.split('@').first ?? 'Pengguna';
     } catch (error) {
-      return user.displayName ??
-          user.email?.split('@').first ??
-          'Pengguna';
+      debugPrint('Gagal mengambil nama pembuat post: $error');
+      return user.displayName ?? user.email?.split('@').first ?? 'Pengguna';
     }
   }
 
   Future<String?> _getPostUserAvatar(User user) async {
     try {
-      final doc = await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .get();
-
-      final data = doc.data();
-
+      final document = await _firestore.collection('users').doc(user.uid).get();
+      final data = document.data();
       final photoUrl = data?['photoUrl']?.toString();
       final avatarUrl = data?['avatarUrl']?.toString();
 
-      if (photoUrl != null && photoUrl.trim().isNotEmpty) {
-        return photoUrl;
-      }
-
-      if (avatarUrl != null && avatarUrl.trim().isNotEmpty) {
-        return avatarUrl;
-      }
-
+      if (photoUrl != null && photoUrl.trim().isNotEmpty) return photoUrl;
+      if (avatarUrl != null && avatarUrl.trim().isNotEmpty) return avatarUrl;
       return user.photoURL;
     } catch (error) {
+      debugPrint('Gagal mengambil foto profil pembuat post: $error');
       return user.photoURL;
     }
   }
 
   Future<void> _openCreatePost() async {
     final user = _currentUser;
-
     if (user == null) {
       _showMessage('Silakan login terlebih dahulu.');
       return;
     }
 
     await _loadCurrentUserProfile();
-
     if (!mounted) return;
 
-    await Navigator.push(
+    await Navigator.push<void>(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) => CreatePostScreen(
           userName: _currentUserName,
           avatarUrl: _currentUserAvatar,
@@ -220,28 +190,28 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-<<<<<<< HEAD
   Future<void> _openCreateStory() async {
     if (_currentUser == null) {
-=======
-  Future<void> _openCreateReel() async {
-    final user = _currentUser;
-
-    if (user == null) {
->>>>>>> 8df7173fb051cd801bd9f37f3cc9b7fb271553eb
       _showMessage('Silakan login terlebih dahulu.');
       return;
     }
 
-<<<<<<< HEAD
-    await Navigator.push(
+    await Navigator.push<void>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const CreateStoryScreen(),
-=======
+      MaterialPageRoute<void>(builder: (_) => const CreateStoryScreen()),
+    );
+  }
+
+  Future<void> _openCreateReel() async {
+    final user = _currentUser;
+    if (user == null) {
+      _showMessage('Silakan login terlebih dahulu.');
+      return;
+    }
+
     final createdReelId = await Navigator.push<String?>(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<String?>(
         builder: (_) => CreateReelScreen(
           creatorId: user.uid,
           creatorUsername: _currentUserName,
@@ -252,23 +222,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (!mounted || createdReelId == null) return;
 
-    await Navigator.push(
+    await Navigator.push<void>(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) =>
             ReelsScreen(onlyCreatedReels: true, initialReelId: createdReelId),
->>>>>>> 8df7173fb051cd801bd9f37f3cc9b7fb271553eb
       ),
     );
   }
 
   void _showCreateMenu() {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
-      backgroundColor:
-          themeNotifier.value == ThemeMode.dark
-              ? const Color(0xFF242526)
-              : Colors.white,
+      backgroundColor: themeNotifier.value == ThemeMode.dark
+          ? const Color(0xFF242526)
+          : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -276,10 +244,9 @@ class _HomeScreenState extends State<HomeScreen> {
         return ValueListenableBuilder<ThemeMode>(
           valueListenable: themeNotifier,
           builder: (context, mode, child) {
-            final dark = mode == ThemeMode.dark;
-            final textColor = dark ? Colors.white : Colors.black;
-            final subtitleColor =
-                dark ? Colors.white70 : Colors.black54;
+            final isDark = mode == ThemeMode.dark;
+            final textColor = isDark ? Colors.white : Colors.black;
+            final subtitleColor = isDark ? Colors.white70 : Colors.black54;
 
             return SafeArea(
               child: Padding(
@@ -293,7 +260,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: dark
+                          color: isDark
                               ? Colors.grey.shade600
                               : Colors.grey.shade300,
                           borderRadius: BorderRadius.circular(10),
@@ -313,10 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ListTile(
                       leading: const CircleAvatar(
                         backgroundColor: Color(0xFFE8F0FE),
-                        child: Icon(
-                          Icons.grid_on,
-                          color: Color(0xFF1877F2),
-                        ),
+                        child: Icon(Icons.grid_on, color: Color(0xFF1877F2)),
                       ),
                       title: Text(
                         'Post',
@@ -379,76 +343,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       onTap: () {
                         Navigator.pop(sheetContext);
-                        _showMessage(
-                          'Fitur Reel akan ditambahkan.',
-                        );
+                        _openCreateReel();
                       },
                     ),
                   ],
                 ),
-<<<<<<< HEAD
               ),
             );
           },
-=======
-                const SizedBox(height: 20),
-                const Text(
-                  'Buat Konten',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 16),
-                ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFE8F0FE),
-                    child: Icon(Icons.grid_on, color: Color(0xFF1877F2)),
-                  ),
-                  title: const Text(
-                    'Post',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: const Text('Bagikan foto dan cerita kamu'),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _openCreatePost();
-                  },
-                ),
-                ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFE8F5E9),
-                    child: Icon(
-                      Icons.add_photo_alternate,
-                      color: Color(0xFF45BD62),
-                    ),
-                  ),
-                  title: const Text(
-                    'Story',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: const Text('Bagikan momen selama 24 jam'),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _showMessage('Fitur pembuatan Story akan ditambahkan.');
-                  },
-                ),
-                ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFFCE8EC),
-                    child: Icon(Icons.video_library, color: Color(0xFFF3425F)),
-                  ),
-                  title: const Text(
-                    'Reel',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: const Text('Bagikan video pendek'),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _openCreateReel();
-                  },
-                ),
-              ],
-            ),
-          ),
->>>>>>> 8df7173fb051cd801bd9f37f3cc9b7fb271553eb
         );
       },
     );
@@ -461,108 +363,84 @@ class _HomeScreenState extends State<HomeScreen> {
           .orderBy('createdAt', descending: true)
           .get();
 
-      final user = _currentUser;
+      Set<String> likedPostIds = <String>{};
+      Set<String> savedPostIds = <String>{};
 
-      Set<String> likedPostIds = {};
-      Set<String> savedPostIds = {};
-
-      if (user != null) {
+      if (_currentUser != null) {
         final results = await Future.wait([
           _userLikedPosts.get(),
           _userSavedPosts.get(),
         ]);
 
-        likedPostIds = results[0].docs.map((doc) => doc.id).toSet();
-        savedPostIds = results[1].docs.map((doc) => doc.id).toSet();
+        likedPostIds = results[0].docs.map((document) => document.id).toSet();
+        savedPostIds = results[1].docs.map((document) => document.id).toSet();
       }
 
-      final loadedPosts = snapshot.docs.map((doc) {
+      final loadedPosts = snapshot.docs.map((document) {
         return PostModel.fromMap(
-          doc.id,
-          doc.data(),
-          isLiked: likedPostIds.contains(doc.id),
-          isSaved: savedPostIds.contains(doc.id),
+          document.id,
+          document.data(),
+          isLiked: likedPostIds.contains(document.id),
+          isSaved: savedPostIds.contains(document.id),
         );
       }).toList();
 
       if (!mounted) return;
-
       setState(() {
         _posts
           ..clear()
           ..addAll(loadedPosts);
-
         _isLoadingPosts = false;
       });
     } catch (error) {
       if (!mounted) return;
-
-      setState(() {
-        _isLoadingPosts = false;
-      });
-
+      setState(() => _isLoadingPosts = false);
       _showMessage('Gagal mengambil postingan: $error');
     }
   }
 
   Future<void> _addPost(String content, List<String> mediaPaths) async {
     final user = _currentUser;
-
     if (user == null) {
       _showMessage('Silakan login terlebih dahulu.');
       throw Exception('Pengguna belum login.');
     }
 
     final trimmedContent = content.trim();
-    if (trimmedContent.isEmpty && mediaPaths.isEmpty) {
-      return;
-    }
+    if (trimmedContent.isEmpty && mediaPaths.isEmpty) return;
+
+    List<_MediaItem> uploadedMedia = <_MediaItem>[];
 
     try {
-<<<<<<< HEAD
       final postUserName = await _getPostUserName(user);
       final postUserAvatar = await _getPostUserAvatar(user);
 
-      final List<Map<String, String>> uploadedMedia =
-          mediaPaths.isEmpty
-              ? []
-              : await _mediaService.uploadPostMedia(
-                  mediaPaths: mediaPaths,
-                  authorId: user.uid,
-                );
-=======
-      final List<_MediaItem> uploadedMedia = mediaPaths.isEmpty
-          ? []
-          : await _mediaService.uploadPostMedia(
-              mediaPaths: mediaPaths,
-              authorId: user.uid,
-            );
->>>>>>> 8df7173fb051cd801bd9f37f3cc9b7fb271553eb
+      if (mediaPaths.isNotEmpty) {
+        uploadedMedia = await _mediaService.uploadPostMedia(
+          mediaPaths: mediaPaths,
+          authorId: user.uid,
+        );
+      }
 
       final imageUrls = uploadedMedia
           .where((item) => item['type'] == 'image')
-          .map((item) => item['url']!)
+          .map((item) => item['url'])
+          .whereType<String>()
           .toList();
 
       final now = DateTime.now();
       final post = PostModel(
         id: '',
         userId: user.uid,
-<<<<<<< HEAD
         userName: postUserName,
         avatarUrl: postUserAvatar,
-        content: content.trim(),
-=======
-        userName: _currentUserName,
-        avatarUrl: _currentUserAvatar,
         content: trimmedContent,
->>>>>>> 8df7173fb051cd801bd9f37f3cc9b7fb271553eb
         media: uploadedMedia,
         imageUrls: imageUrls,
         createdAt: now,
       );
 
-      final _Json postPayload = {
+      final postPayload = <String, dynamic>{
         ...post.toMap(),
         'authorId': user.uid,
         'caption': trimmedContent,
@@ -570,7 +448,6 @@ class _HomeScreenState extends State<HomeScreen> {
       };
 
       final document = await _firestore.collection('posts').add(postPayload);
-
       if (!mounted) return;
 
       setState(() {
@@ -594,9 +471,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
       _showMessage('Postingan berhasil dibagikan!');
     } catch (error) {
-      if (!mounted) return;
+      if (uploadedMedia.isNotEmpty) {
+        try {
+          final uploadedUrls = uploadedMedia
+              .map((item) => item['url'])
+              .whereType<String>()
+              .toList();
+          if (uploadedUrls.isNotEmpty) {
+            await _storageService.deleteMultipleMedia(uploadedUrls);
+          }
+        } catch (cleanupError) {
+          debugPrint('Gagal membersihkan media post: $cleanupError');
+        }
+      }
 
-      _showMessage('Gagal membuat postingan: $error');
+      if (mounted) _showMessage('Gagal membuat postingan: $error');
       rethrow;
     }
   }
@@ -604,11 +493,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _editPost(
     PostModel post,
     String content,
-    List<Map<String, String>> existingMedia,
+    List<_MediaItem> existingMedia,
     List<String> newMediaPaths,
   ) async {
     final user = _currentUser;
-
     if (user == null) {
       throw Exception('Silakan login terlebih dahulu.');
     }
@@ -617,13 +505,15 @@ class _HomeScreenState extends State<HomeScreen> {
       throw Exception('Kamu tidak memiliki izin mengedit post ini.');
     }
 
-    if (content.trim().isEmpty &&
+    final trimmedContent = content.trim();
+    if (trimmedContent.isEmpty &&
         existingMedia.isEmpty &&
         newMediaPaths.isEmpty) {
       throw Exception('Post tidak boleh kosong.');
     }
 
-    List<Map<String, String>> uploadedMedia = [];
+    List<_MediaItem> uploadedMedia = <_MediaItem>[];
+    var postWasUpdated = false;
 
     try {
       if (newMediaPaths.isNotEmpty) {
@@ -633,59 +523,51 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       }
 
-      final updatedMedia = [
-        ...existingMedia,
-        ...uploadedMedia,
-      ];
+      final updatedMedia = <_MediaItem>[...existingMedia, ...uploadedMedia];
 
       final imageUrls = updatedMedia
           .where((item) => item['type'] == 'image')
-          .map((item) => item['url']!)
+          .map((item) => item['url'])
+          .whereType<String>()
           .toList();
 
       final retainedUrls = updatedMedia
           .map((item) => item['url'])
           .whereType<String>()
+          .where((url) => url.isNotEmpty)
           .toSet();
 
       final removedUrls = <String>{};
-
       for (final item in post.media) {
         final url = item['url'];
-
-        if (url != null &&
-            url.isNotEmpty &&
-            !retainedUrls.contains(url)) {
+        if (url != null && url.isNotEmpty && !retainedUrls.contains(url)) {
           removedUrls.add(url);
         }
       }
-
       for (final url in post.imageUrls) {
         if (url.isNotEmpty && !retainedUrls.contains(url)) {
           removedUrls.add(url);
         }
       }
 
-      await _firestore
-          .collection('posts')
-          .doc(post.id)
-          .update({
-        'content': content.trim(),
+      await _firestore.collection('posts').doc(post.id).update({
+        'content': trimmedContent,
+        'caption': trimmedContent,
         'media': updatedMedia,
         'imageUrls': imageUrls,
+        'imageUrl': imageUrls.isNotEmpty
+            ? imageUrls.first
+            : FieldValue.delete(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      postWasUpdated = true;
 
       if (!mounted) return;
-
       setState(() {
-        final index = _posts.indexWhere(
-          (item) => item.id == post.id,
-        );
-
+        final index = _posts.indexWhere((item) => item.id == post.id);
         if (index != -1) {
           _posts[index] = _posts[index].copyWith(
-            content: content.trim(),
+            content: trimmedContent,
             media: updatedMedia,
             imageUrls: imageUrls,
           );
@@ -694,9 +576,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (removedUrls.isNotEmpty) {
         try {
-          await _storageService.deleteMultipleMedia(
-            removedUrls.toList(),
-          );
+          await _storageService.deleteMultipleMedia(removedUrls.toList());
         } catch (error) {
           _showMessage(
             'Post berhasil diperbarui, tetapi sebagian media lama gagal dihapus.',
@@ -707,24 +587,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
       _showMessage('Postingan berhasil diperbarui!');
     } catch (error) {
-      if (uploadedMedia.isNotEmpty) {
+      // Hapus media baru hanya jika penyimpanan post ke Firestore gagal.
+      if (!postWasUpdated && uploadedMedia.isNotEmpty) {
         try {
           final uploadedUrls = uploadedMedia
               .map((item) => item['url'])
               .whereType<String>()
               .toList();
-
-          await _storageService.deleteMultipleMedia(uploadedUrls);
-        } catch (_) {}
+          if (uploadedUrls.isNotEmpty) {
+            await _storageService.deleteMultipleMedia(uploadedUrls);
+          }
+        } catch (cleanupError) {
+          debugPrint('Gagal membersihkan media hasil edit: $cleanupError');
+        }
       }
-
       rethrow;
     }
   }
 
   Future<void> _openEditPost(PostModel post) async {
     final user = _currentUser;
-
     if (user == null) {
       _showMessage('Silakan login terlebih dahulu.');
       return;
@@ -736,27 +618,17 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     await _loadCurrentUserProfile();
-
     if (!mounted) return;
 
-    await Navigator.push(
+    await Navigator.push<void>(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (_) => EditPostScreen(
           post: post,
           userName: _currentUserName,
           avatarUrl: _currentUserAvatar,
-          onSave: (
-            content,
-            existingMedia,
-            newMediaPaths,
-          ) {
-            return _editPost(
-              post,
-              content,
-              existingMedia,
-              newMediaPaths,
-            );
+          onSave: (content, existingMedia, newMediaPaths) {
+            return _editPost(post, content, existingMedia, newMediaPaths);
           },
         ),
       ),
@@ -765,7 +637,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _deletePost(PostModel post) async {
     final user = _currentUser;
-
     if (user == null) {
       _showMessage('Silakan login terlebih dahulu.');
       return;
@@ -787,15 +658,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Batal'),
             ),
             TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Hapus', style: TextStyle(color: Colors.red)),
             ),
           ],
@@ -803,50 +670,46 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
     try {
       final mediaUrls = <String>{};
-
       for (final item in post.media) {
         final url = item['url'];
-
         if (url != null && url.trim().isNotEmpty) {
           mediaUrls.add(url);
         }
       }
-
       mediaUrls.addAll(post.imageUrls.where((url) => url.trim().isNotEmpty));
 
       await _firestore.collection('posts').doc(post.id).delete();
-
       await _userLikedPosts.doc(post.id).delete();
       await _userSavedPosts.doc(post.id).delete();
 
-      if (mounted) {
-        setState(() {
-          _posts.removeWhere((item) => item.id == post.id);
-        });
+      if (!mounted) return;
+      setState(() {
+        _posts.removeWhere((item) => item.id == post.id);
+      });
+
+      if (mediaUrls.isNotEmpty) {
+        try {
+          await _storageService.deleteMultipleMedia(mediaUrls.toList());
+        } catch (error) {
+          _showMessage(
+            'Post berhasil dihapus, tetapi sebagian media gagal dihapus dari Storage.',
+          );
+          return;
+        }
       }
 
-      try {
-        await _storageService.deleteMultipleMedia(mediaUrls.toList());
-
-        _showMessage('Postingan berhasil dihapus.');
-      } catch (error) {
-        _showMessage(
-          'Post berhasil dihapus, tetapi sebagian media gagal dihapus dari Storage.',
-        );
-      }
+      _showMessage('Postingan berhasil dihapus.');
     } catch (error) {
-      _showMessage('Gagal menghapus postingan: $error');
+      if (mounted) _showMessage('Gagal menghapus postingan: $error');
     }
   }
 
   Future<void> _toggleLike(PostModel post) async {
-    final user = _currentUser;
-
-    if (user == null) {
+    if (_currentUser == null) {
       _showMessage('Silakan login terlebih dahulu.');
       return;
     }
@@ -872,29 +735,25 @@ class _HomeScreenState extends State<HomeScreen> {
           final nextCount = currentCount > 0 ? currentCount - 1 : 0;
           transaction.delete(likedRef);
           transaction.update(postRef, {'likeCount': nextCount});
-
-          return {'isLiked': false, 'likeCount': nextCount};
-        } else {
-          final nextCount = currentCount + 1;
-          transaction.set(likedRef, {
-            'postId': post.id,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-          transaction.update(postRef, {'likeCount': nextCount});
-
-          return {'isLiked': true, 'likeCount': nextCount};
+          return <String, dynamic>{'isLiked': false, 'likeCount': nextCount};
         }
+
+        final nextCount = currentCount + 1;
+        transaction.set(likedRef, {
+          'postId': post.id,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        transaction.update(postRef, {'likeCount': nextCount});
+        return <String, dynamic>{'isLiked': true, 'likeCount': nextCount};
       });
 
       if (!mounted) return;
-
       final isLikedNow = result['isLiked'] as bool? ?? false;
       final syncedCount =
           (result['likeCount'] as num?)?.toInt() ?? post.likeCount;
 
       setState(() {
         final index = _posts.indexWhere((item) => item.id == post.id);
-
         if (index == -1) return;
 
         _posts[index] = _posts[index].copyWith(
@@ -903,14 +762,12 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       });
     } catch (error) {
-      _showMessage('Gagal memperbarui Love: $error');
+      if (mounted) _showMessage('Gagal memperbarui Love: $error');
     }
   }
 
   Future<void> _toggleSave(PostModel post) async {
-    final user = _currentUser;
-
-    if (user == null) {
+    if (_currentUser == null) {
       _showMessage('Silakan login terlebih dahulu.');
       return;
     }
@@ -926,55 +783,43 @@ class _HomeScreenState extends State<HomeScreen> {
         if (savedSnapshot.exists) {
           transaction.delete(savedRef);
           return false;
-        } else {
-          transaction.set(savedRef, {
-            'postId': post.id,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
-
-          return true;
         }
+
+        transaction.set(savedRef, {
+          'postId': post.id,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return true;
       });
 
       if (!mounted) return;
-
       setState(() {
         final index = _posts.indexWhere((item) => item.id == post.id);
-
         if (index == -1) return;
-
         _posts[index] = _posts[index].copyWith(isSaved: isSavedNow);
       });
     } catch (error) {
-      _showMessage('Gagal memperbarui Save: $error');
+      if (mounted) _showMessage('Gagal memperbarui Save: $error');
     }
   }
 
   void _showMessage(String message) {
     if (!mounted) return;
-
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
-<<<<<<< HEAD
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeNotifier,
       builder: (context, mode, child) {
         final isDark = mode == ThemeMode.dark;
-
         final backgroundColor = isDark
             ? const Color(0xFF18191A)
             : const Color(0xFFF0F2F5);
-
-        final surfaceColor = isDark
-            ? const Color(0xFF242526)
-            : Colors.white;
-
+        final surfaceColor = isDark ? const Color(0xFF242526) : Colors.white;
         final textColor = isDark ? Colors.white : Colors.black;
-
         final dividerColor = isDark
             ? const Color(0xFF3A3B3C)
             : const Color(0xFFEEEEEE);
@@ -987,11 +832,7 @@ class _HomeScreenState extends State<HomeScreen> {
             centerTitle: true,
             leading: IconButton(
               onPressed: _showCreateMenu,
-              icon: Icon(
-                Icons.add,
-                color: textColor,
-                size: 30,
-              ),
+              icon: Icon(Icons.add, color: textColor, size: 30),
               tooltip: 'Buat konten',
             ),
             title: isDark
@@ -1006,10 +847,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 : ShaderMask(
                     shaderCallback: (bounds) {
                       return const LinearGradient(
-                        colors: [
-                          Color(0xFFAB1FCA),
-                          Color(0xFFF87572),
-                        ],
+                        colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
                         begin: Alignment.centerLeft,
                         end: Alignment.centerRight,
                       ).createShader(bounds);
@@ -1026,31 +864,24 @@ class _HomeScreenState extends State<HomeScreen> {
             actions: [
               IconButton(
                 onPressed: () {
-                  Navigator.push(
+                  Navigator.push<void>(
                     context,
-                    MaterialPageRoute(
+                    MaterialPageRoute<void>(
                       builder: (_) => const NotificationsScreen(),
                     ),
                   );
                 },
-                icon: Icon(
-                  Icons.notifications_none,
-                  color: textColor,
-                ),
+                icon: Icon(Icons.notifications_none, color: textColor),
+                tooltip: 'Notifikasi',
               ),
             ],
           ),
           body: SafeArea(
             top: false,
-            child: ListView(
-              padding: EdgeInsets.zero,
+            child: Column(
               children: [
                 const Storybar(),
-                Divider(
-                  height: 1,
-                  thickness: 0.5,
-                  color: dividerColor,
-                ),
+                Divider(height: 1, thickness: 0.5, color: dividerColor),
                 GestureDetector(
                   onTap: _openCreatePost,
                   child: AbsorbPointer(
@@ -1058,89 +889,27 @@ class _HomeScreenState extends State<HomeScreen> {
                       userName: _currentUserName,
                       avatarUrl: _currentUserAvatar,
                       onTap: _openCreatePost,
-=======
-    return Scaffold(
-      backgroundColor: const Color(0xFFF0F2F5),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          onPressed: _showCreateMenu,
-          icon: const Icon(Icons.add, color: Colors.black, size: 30),
-          tooltip: 'Buat konten',
-        ),
-        title: const Text(
-          'Untalk',
-          style: TextStyle(
-            fontSize: 27,
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-          ),
-        ),
-        actions: [
-          IconButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-              );
-            },
-            icon: const Icon(Icons.notifications_none, color: Colors.black),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            const Storybar(),
-            const Divider(height: 1, thickness: 0.5, color: Color(0xFFEEEEEE)),
-            GestureDetector(
-              onTap: _openCreatePost,
-              child: AbsorbPointer(
-                child: CreatePostBox(
-                  userName: _currentUserName,
-                  avatarUrl: _currentUserAvatar,
-                  onTap: _openCreatePost,
-                ),
-              ),
-            ),
-            Expanded(
-              child: _isLoadingPosts
-                  ? const Center(child: CircularProgressIndicator())
-                  : FeedList(
-                      posts: _posts,
-                      onLike: _toggleLike,
-                      onSave: _toggleSave,
-                      onDelete: _deletePost,
-                      currentUserName: _currentUserName,
->>>>>>> 8df7173fb051cd801bd9f37f3cc9b7fb271553eb
                     ),
                   ),
                 ),
-                if (_isLoadingPosts)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 40,
-                    ),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        color: isDark
-                            ? Colors.white
-                            : const Color(0xFF1877F2),
-                      ),
-                    ),
-                  )
-                else
-                  FeedList(
-                    posts: _posts,
-                    onLike: _toggleLike,
-                    onSave: _toggleSave,
-                    onEdit: _openEditPost,
-                    onDelete: _deletePost,
-                    currentUserName: _currentUserName,
-                  ),
+                Expanded(
+                  child: _isLoadingPosts
+                      ? Center(
+                          child: CircularProgressIndicator(
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF1877F2),
+                          ),
+                        )
+                      : FeedList(
+                          posts: _posts,
+                          onLike: _toggleLike,
+                          onSave: _toggleSave,
+                          onEdit: _openEditPost,
+                          onDelete: _deletePost,
+                          currentUserName: _currentUserName,
+                        ),
+                ),
               ],
             ),
           ),
