@@ -35,24 +35,32 @@ class _ClapperboardIconState extends State<ClapperboardIcon> with SingleTickerPr
 
     _angle = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween(begin: 0.0, end: _openAngle)
-            .chain(CurveTween(curve: Curves.easeOut)),
+        tween: Tween(
+          begin: 0.0,
+          end: _openAngle,
+        ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 30,
       ),
       TweenSequenceItem(tween: ConstantTween(_openAngle), weight: 16),
       TweenSequenceItem(
-        tween: Tween(begin: _openAngle, end: 0.0)
-            .chain(CurveTween(curve: Curves.easeIn)),
+        tween: Tween(
+          begin: _openAngle,
+          end: 0.0,
+        ).chain(CurveTween(curve: Curves.easeIn)),
         weight: 9,
       ),
       TweenSequenceItem(
-        tween: Tween(begin: 0.0, end: -0.14)
-            .chain(CurveTween(curve: Curves.easeOut)),
+        tween: Tween(
+          begin: 0.0,
+          end: -0.14,
+        ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 8,
       ),
       TweenSequenceItem(
-        tween: Tween(begin: -0.14, end: 0.0)
-            .chain(CurveTween(curve: Curves.easeIn)),
+        tween: Tween(
+          begin: -0.14,
+          end: 0.0,
+        ).chain(CurveTween(curve: Curves.easeIn)),
         weight: 8,
       ),
     ]).animate(_controller);

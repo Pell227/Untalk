@@ -367,7 +367,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         SizedBox(width: 8),
                         Text(
-                          'Pengaturan Akun & Logout',
+                          'Pengaturan',
                           style: TextStyle(
                             color: Color(0xFFAB1FCA),
                             fontWeight: FontWeight.w600,
