@@ -39,9 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String get _currentUserName {
     final name = _currentUser?.displayName;
 
-    return name != null && name.trim().isNotEmpty
-        ? name
-        : 'Pengguna';
+    return name != null && name.trim().isNotEmpty ? name : 'Pengguna';
   }
 
   String? get _currentUserAvatar => _currentUser?.photoURL;
@@ -85,13 +83,9 @@ class _HomeScreenState extends State<HomeScreen> {
           _userSavedPosts.get(),
         ]);
 
-        likedPostIds = results[0].docs
-            .map((doc) => doc.id)
-            .toSet();
+        likedPostIds = results[0].docs.map((doc) => doc.id).toSet();
 
-        savedPostIds = results[1].docs
-            .map((doc) => doc.id)
-            .toSet();
+        savedPostIds = results[1].docs.map((doc) => doc.id).toSet();
       }
 
       final loadedPosts = snapshot.docs.map((doc) {
@@ -121,10 +115,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Mengompres foto dan mengubahnya menjadi Base64
   Future<String?> _convertImageToBase64(String imagePath) async {
-    final compressedBytes =
-        await FlutterImageCompress.compressWithFile(
+    final compressedBytes = await FlutterImageCompress.compressWithFile(
       imagePath,
       minWidth: 800,
       minHeight: 800,
@@ -148,11 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return base64Image;
   }
 
-  // Membuat postingan dan menyimpannya ke Firestore
-  Future<void> _addPost(
-    String content,
-    String? imagePath,
-  ) async {
+  Future<void> _addPost(String content, String? imagePath) async {
     final user = _currentUser;
 
     if (user == null) {
@@ -183,9 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
         createdAt: DateTime.now(),
       );
 
-      final document = await _firestore
-          .collection('posts')
-          .add(post.toMap());
+      final document = await _firestore.collection('posts').add(post.toMap());
 
       if (!mounted) return;
 
@@ -256,58 +242,48 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    final postRef = _firestore
-        .collection('posts')
-        .doc(post.id);
+    final postRef = _firestore.collection('posts').doc(post.id);
 
     final likedRef = _userLikedPosts.doc(post.id);
 
     try {
-      final isLikedNow = await _firestore.runTransaction<bool>(
-        (transaction) async {
-          final postSnapshot = await transaction.get(postRef);
-          final likedSnapshot = await transaction.get(likedRef);
+      final isLikedNow = await _firestore.runTransaction<bool>((
+        transaction,
+      ) async {
+        final postSnapshot = await transaction.get(postRef);
+        final likedSnapshot = await transaction.get(likedRef);
 
-          if (!postSnapshot.exists) {
-            throw Exception('Postingan tidak ditemukan.');
-          }
+        if (!postSnapshot.exists) {
+          throw Exception('Postingan tidak ditemukan.');
+        }
 
-          final currentCount =
-              (postSnapshot.data()?['likeCount'] as num?)
-                      ?.toInt() ??
-                  0;
+        final currentCount =
+            (postSnapshot.data()?['likeCount'] as num?)?.toInt() ?? 0;
 
-          if (likedSnapshot.exists) {
-            transaction.delete(likedRef);
+        if (likedSnapshot.exists) {
+          transaction.delete(likedRef);
 
-            transaction.update(postRef, {
-              'likeCount': currentCount > 0
-                  ? currentCount - 1
-                  : 0,
-            });
+          transaction.update(postRef, {
+            'likeCount': currentCount > 0 ? currentCount - 1 : 0,
+          });
 
-            return false;
-          } else {
-            transaction.set(likedRef, {
-              'postId': post.id,
-              'createdAt': FieldValue.serverTimestamp(),
-            });
+          return false;
+        } else {
+          transaction.set(likedRef, {
+            'postId': post.id,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
 
-            transaction.update(postRef, {
-              'likeCount': currentCount + 1,
-            });
+          transaction.update(postRef, {'likeCount': currentCount + 1});
 
-            return true;
-          }
-        },
-      );
+          return true;
+        }
+      });
 
       if (!mounted) return;
 
       setState(() {
-        final index = _posts.indexWhere(
-          (item) => item.id == post.id,
-        );
+        final index = _posts.indexWhere((item) => item.id == post.id);
 
         if (index == -1) return;
 
@@ -337,36 +313,32 @@ class _HomeScreenState extends State<HomeScreen> {
     final savedRef = _userSavedPosts.doc(post.id);
 
     try {
-      final isSavedNow = await _firestore.runTransaction<bool>(
-        (transaction) async {
-          final savedSnapshot = await transaction.get(savedRef);
+      final isSavedNow = await _firestore.runTransaction<bool>((
+        transaction,
+      ) async {
+        final savedSnapshot = await transaction.get(savedRef);
 
-          if (savedSnapshot.exists) {
-            transaction.delete(savedRef);
-            return false;
-          } else {
-            transaction.set(savedRef, {
-              'postId': post.id,
-              'createdAt': FieldValue.serverTimestamp(),
-            });
+        if (savedSnapshot.exists) {
+          transaction.delete(savedRef);
+          return false;
+        } else {
+          transaction.set(savedRef, {
+            'postId': post.id,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
 
-            return true;
-          }
-        },
-      );
+          return true;
+        }
+      });
 
       if (!mounted) return;
 
       setState(() {
-        final index = _posts.indexWhere(
-          (item) => item.id == post.id,
-        );
+        final index = _posts.indexWhere((item) => item.id == post.id);
 
         if (index == -1) return;
 
-        _posts[index] = _posts[index].copyWith(
-          isSaved: isSavedNow,
-        );
+        _posts[index] = _posts[index].copyWith(isSaved: isSavedNow);
       });
     } catch (error) {
       _showMessage('Gagal memperbarui Save: $error');
@@ -374,9 +346,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -400,29 +371,19 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const NotificationsScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
               );
             },
-            icon: const Icon(
-              Icons.favorite_border,
-              color: Colors.black,
-            ),
+            icon: const Icon(Icons.favorite_border, color: Colors.black),
           ),
           IconButton(
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => const ChatListScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const ChatListScreen()),
               );
             },
-            icon: const Icon(
-              Icons.chat_bubble_outline,
-              color: Colors.black,
-            ),
+            icon: const Icon(Icons.chat_bubble_outline, color: Colors.black),
           ),
           const SizedBox(width: 8),
         ],
@@ -432,11 +393,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           const Storybar(),
 
-          const Divider(
-            height: 1,
-            thickness: 0.5,
-            color: Color(0xFFEEEEEE),
-          ),
+          const Divider(height: 1, thickness: 0.5, color: Color(0xFFEEEEEE)),
 
           CreatePostBox(
             userName: _currentUserName,
@@ -455,9 +412,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           Expanded(
             child: _isLoadingPosts
-                ? const Center(
-                    child: CircularProgressIndicator(),
-                  )
+                ? const Center(child: CircularProgressIndicator())
                 : FeedList(
                     posts: _posts,
                     onLike: _toggleLike,
