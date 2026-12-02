@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/post_model.dart';
+import '../utils/theme_controller.dart';
 import 'post_card.dart';
 
 class FeedList extends StatelessWidget {
@@ -22,30 +23,39 @@ class FeedList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (posts.isEmpty) {
-      return const Center(
-        child: Text(
-          'Belum ada postingan. Jadilah yang pertama!',
-        ),
-      );
-    }
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (context, mode, child) {
+        final isDark = mode == ThemeMode.dark;
+        final currentUserId = FirebaseAuth.instance.currentUser?.uid;
 
-    final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+        if (posts.isEmpty) {
+          return Center(
+            child: Text(
+              'Belum ada postingan. Jadilah yang pertama!',
+              style: TextStyle(
+                color: isDark ? Colors.white70 : Colors.black87,
+              ),
+            ),
+          );
+        }
 
-    return ListView.builder(
-      padding: EdgeInsets.zero,
-      itemCount: posts.length,
-      itemBuilder: (context, index) {
-        final post = posts[index];
-        final isOwner = post.userId == currentUserId;
+        return ListView.builder(
+          padding: EdgeInsets.zero,
+          itemCount: posts.length,
+          itemBuilder: (context, index) {
+            final post = posts[index];
+            final isOwner = post.userId == currentUserId;
 
-        return PostCard(
-          post: post,
-          currentUserName: currentUserName,
-          isOwner: isOwner,
-          onLike: () => onLike(post),
-          onSave: () => onSave(post),
-          onDelete: () => onDelete(post),
+            return PostCard(
+              post: post,
+              currentUserName: currentUserName,
+              isOwner: isOwner,
+              onLike: () => onLike(post),
+              onSave: () => onSave(post),
+              onDelete: () => onDelete(post),
+            );
+          },
         );
       },
     );

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../models/post_model.dart';
+import '../utils/theme_controller.dart';
 import '../widgets/posts/comment_section.dart';
 import '../widgets/posts/reaction_button.dart';
 import 'post_header.dart';
@@ -200,7 +201,7 @@ class _PostCardState extends State<PostCard>
     );
   }
 
-  Widget _buildNetworkImage(String imageUrl) {
+  Widget _buildNetworkImage(String imageUrl, bool isDark) {
     return SizedBox(
       width: double.infinity,
       height: 300,
@@ -212,7 +213,9 @@ class _PostCardState extends State<PostCard>
 
           return Container(
             height: 300,
-            color: Colors.grey.shade100,
+            color: isDark
+                ? const Color(0xFF3A3B3C)
+                : Colors.grey.shade100,
             alignment: Alignment.center,
             child: const CircularProgressIndicator(
               color: Color(0xFF1877F2),
@@ -222,7 +225,9 @@ class _PostCardState extends State<PostCard>
         errorBuilder: (context, error, stackTrace) {
           return Container(
             height: 300,
-            color: Colors.grey.shade200,
+            color: isDark
+                ? const Color(0xFF3A3B3C)
+                : Colors.grey.shade200,
             alignment: Alignment.center,
             child: const Icon(
               Icons.broken_image_outlined,
@@ -235,14 +240,16 @@ class _PostCardState extends State<PostCard>
     );
   }
 
-  Widget _buildBase64Image(String imageBase64) {
+  Widget _buildBase64Image(String imageBase64, bool isDark) {
     final imageBytes = _getImageBytes(imageBase64);
 
     if (imageBytes == null) {
       return Container(
         width: double.infinity,
         height: 300,
-        color: Colors.grey.shade200,
+        color: isDark
+            ? const Color(0xFF3A3B3C)
+            : Colors.grey.shade200,
         alignment: Alignment.center,
         child: const Icon(
           Icons.broken_image_outlined,
@@ -270,7 +277,7 @@ class _PostCardState extends State<PostCard>
     );
   }
 
-  Widget _buildMediaItem(int index) {
+  Widget _buildMediaItem(int index, bool isDark) {
     final mediaItems = _mediaItems;
 
     if (mediaItems.isEmpty) {
@@ -279,7 +286,7 @@ class _PostCardState extends State<PostCard>
         child: Stack(
           alignment: Alignment.center,
           children: [
-            _buildBase64Image(post.imagesBase64[index]),
+            _buildBase64Image(post.imagesBase64[index], isDark),
             _buildHeartAnimation(),
           ],
         ),
@@ -298,14 +305,14 @@ class _PostCardState extends State<PostCard>
           if (type == 'video')
             _PostVideoPlayer(url: url)
           else
-            _buildNetworkImage(url),
+            _buildNetworkImage(url, isDark),
           _buildHeartAnimation(),
         ],
       ),
     );
   }
 
-  Widget _buildPostImages() {
+  Widget _buildPostImages(bool isDark) {
     if (_mediaCount == 0) {
       return const SizedBox.shrink();
     }
@@ -325,7 +332,7 @@ class _PostCardState extends State<PostCard>
                   });
                 },
                 itemBuilder: (context, index) {
-                  return _buildMediaItem(index);
+                  return _buildMediaItem(index, isDark);
                 },
               ),
             ),
@@ -386,48 +393,65 @@ class _PostCardState extends State<PostCard>
 
   @override
   Widget build(BuildContext context) {
-    final initial = post.userName.isEmpty
-        ? 'U'
-        : post.userName[0].toUpperCase();
+    final initial =
+        post.userName.isEmpty ? 'U' : post.userName[0].toUpperCase();
 
     final hasMedia = _mediaCount > 0;
 
-    return Container(
-      color: Colors.white,
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          PostHeader(
-            username: post.userName,
-            timeAgo: _timeAgo,
-            initial: initial,
-            profileImage: post.avatarUrl,
-            isOwner: widget.isOwner,
-            onDelete: widget.onDelete,
-          ),
-          if (hasMedia) _buildPostImages(),
-          if (post.content.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-              child: Text(
-                post.content,
-                style: const TextStyle(fontSize: 15),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (context, mode, child) {
+        final isDark = mode == ThemeMode.dark;
+
+        final cardColor = isDark
+            ? const Color(0xFF242526)
+            : Colors.white;
+
+        final textColor = isDark
+            ? Colors.white
+            : Colors.black87;
+
+        return Container(
+          color: cardColor,
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PostHeader(
+                username: post.userName,
+                timeAgo: _timeAgo,
+                initial: initial,
+                profileImage: post.avatarUrl,
+                isOwner: widget.isOwner,
+                onDelete: widget.onDelete,
               ),
-            ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: ReactionButton(
-              isLiked: post.isLiked,
-              isSaved: post.isSaved,
-              likeCount: post.likeCount,
-              onLike: widget.onLike,
-              onSave: widget.onSave,
-              onComment: _openComments,
-            ),
+              if (hasMedia) _buildPostImages(isDark),
+              if (post.content.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                  child: Text(
+                    post.content,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: textColor,
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: ReactionButton(
+                  isLiked: post.isLiked,
+                  isSaved: post.isSaved,
+                  likeCount: post.likeCount,
+                  onLike: widget.onLike,
+                  onSave: widget.onSave,
+                  onComment: _openComments,
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/theme_controller.dart';
 
 class ReactionButton extends StatelessWidget {
   final bool isLiked;
@@ -21,43 +22,56 @@ class ReactionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const activeColor = Color(0xFFE53965);
-    const inactiveColor = Color(0xFF65676B);
+    const saveColor = Color(0xFF1877F2);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (context, mode, child) {
+        final isDark = mode == ThemeMode.dark;
+        final inactiveColor =
+            isDark ? Colors.white70 : const Color(0xFF65676B);
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
             children: [
-              _buildIconButton(
-                icon: isLiked ? Icons.favorite : Icons.favorite_border,
-                color: isLiked ? activeColor : inactiveColor,
-                onTap: onLike,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildIconButton(
+                    icon: isLiked
+                        ? Icons.favorite
+                        : Icons.favorite_border,
+                    color: isLiked ? activeColor : inactiveColor,
+                    onTap: onLike,
+                  ),
+                  Text(
+                    '$likeCount',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: inactiveColor,
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                '$likeCount',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  color: inactiveColor,
-                ),
+              _buildIconButton(
+                icon: Icons.mode_comment_outlined,
+                color: inactiveColor,
+                onTap: onComment,
+              ),
+              const Spacer(),
+              _buildIconButton(
+                icon: isSaved
+                    ? Icons.bookmark
+                    : Icons.bookmark_border,
+                color: isSaved ? saveColor : inactiveColor,
+                onTap: onSave,
               ),
             ],
           ),
-          _buildIconButton(
-            icon: Icons.mode_comment_outlined,
-            color: inactiveColor,
-            onTap: onComment,
-          ),
-          const Spacer(),
-          _buildIconButton(
-            icon: isSaved ? Icons.bookmark : Icons.bookmark_border,
-            color: isSaved ? const Color(0xFF1877F2) : inactiveColor,
-            onTap: onSave,
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 

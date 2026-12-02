@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../utils/theme_controller.dart';
 import 'storyup.dart';
 
 class Storybar extends StatefulWidget {
@@ -32,10 +33,8 @@ class _StorybarState extends State<Storybar> {
       throw Exception('Pengguna belum login.');
     }
 
-    final snapshot = await _firestore
-        .collection('users')
-        .doc(user.uid)
-        .get();
+    final snapshot =
+        await _firestore.collection('users').doc(user.uid).get();
 
     final data = snapshot.data() ?? {};
 
@@ -250,10 +249,18 @@ class _StorybarState extends State<Storybar> {
     Map<String, dynamic> story,
     int index,
     List<Map<String, dynamic>> displayedStories,
+    bool isDark,
   ) {
     final isMe = story['isMe'] == true;
     final isViewed = story['isViewed'] == true;
     final avatarUrl = story['avatarUrl']?.toString();
+
+    final surfaceColor =
+        isDark ? const Color(0xFF242526) : Colors.white;
+    final textColor =
+        isDark ? Colors.white : const Color(0xFF1C1E21);
+    final secondaryTextColor =
+        isDark ? Colors.white60 : Colors.grey;
 
     return GestureDetector(
       onTap: () {
@@ -289,19 +296,23 @@ class _StorybarState extends State<Storybar> {
                         : null,
                     border: isMe || isViewed
                         ? Border.all(
-                            color: Colors.grey.shade400,
+                            color: isDark
+                                ? Colors.grey.shade700
+                                : Colors.grey.shade400,
                             width: 1.5,
                           )
                         : null,
                   ),
                   child: Container(
                     padding: const EdgeInsets.all(2),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
+                    decoration: BoxDecoration(
+                      color: surfaceColor,
                       shape: BoxShape.circle,
                     ),
                     child: CircleAvatar(
-                      backgroundColor: Colors.blueGrey.shade100,
+                      backgroundColor: isDark
+                          ? const Color(0xFF3A3B3C)
+                          : Colors.blueGrey.shade100,
                       backgroundImage:
                           avatarUrl != null && avatarUrl.isNotEmpty
                               ? NetworkImage(avatarUrl)
@@ -309,10 +320,10 @@ class _StorybarState extends State<Storybar> {
                       child: avatarUrl == null || avatarUrl.isEmpty
                           ? Text(
                               story['initial'] as String,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.black87,
+                                color: textColor,
                               ),
                             )
                           : null,
@@ -330,7 +341,7 @@ class _StorybarState extends State<Storybar> {
                         color: const Color(0xFF3797EF),
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: Colors.white,
+                          color: surfaceColor,
                           width: 2,
                         ),
                       ),
@@ -352,7 +363,7 @@ class _StorybarState extends State<Storybar> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 11,
-                  color: isViewed ? Colors.grey : Colors.black87,
+                  color: isViewed ? secondaryTextColor : textColor,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -367,42 +378,28 @@ class _StorybarState extends State<Storybar> {
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
 
-    if (user == null) {
-      return const SizedBox(
-        height: 112,
-        child: Center(
-          child: Text('Silakan login untuk melihat Story.'),
-        ),
-      );
-    }
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (context, mode, child) {
+        final isDark = mode == ThemeMode.dark;
+        final textColor = isDark ? Colors.white : Colors.black87;
 
-    return FutureBuilder<Map<String, dynamic>>(
-      future: _getCurrentUserData(),
-      builder: (context, userSnapshot) {
-        if (!userSnapshot.hasData) {
-          return const SizedBox(
+        if (user == null) {
+          return SizedBox(
             height: 112,
             child: Center(
-              child: CircularProgressIndicator(),
+              child: Text(
+                'Silakan login untuk melihat Story.',
+                style: TextStyle(color: textColor),
+              ),
             ),
           );
         }
 
-        final currentUser = userSnapshot.data!;
-
-        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _firestore.collection('stories').snapshots(),
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return const SizedBox(
-                height: 112,
-                child: Center(
-                  child: Text('Gagal memuat Story.'),
-                ),
-              );
-            }
-
-            if (!snapshot.hasData) {
+        return FutureBuilder<Map<String, dynamic>>(
+          future: _getCurrentUserData(),
+          builder: (context, userSnapshot) {
+            if (!userSnapshot.hasData) {
               return const SizedBox(
                 height: 112,
                 child: Center(
@@ -411,57 +408,98 @@ class _StorybarState extends State<Storybar> {
               );
             }
 
-            final now = Timestamp.now();
-
-            final activeStories = snapshot.data!.docs.where((document) {
-              final expiresAt = document.data()['expiresAt'];
-
-              return expiresAt is Timestamp &&
-                  expiresAt.compareTo(now) > 0;
-            }).toList();
-
-            activeStories.sort((a, b) {
-              final aTime = a.data()['createdAt'] as Timestamp?;
-              final bTime = b.data()['createdAt'] as Timestamp?;
-
-              return (aTime?.compareTo(bTime ?? Timestamp(0, 0)) ?? 0);
-            });
-
-            final displayedStories = _groupStories(
-              activeStories,
-              currentUser,
-            );
-
-            return SizedBox(
-              height: 112,
-              child: Stack(
-                children: [
-                  ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    itemCount: displayedStories.length,
-                    itemBuilder: (context, index) {
-                      return _buildStoryItem(
-                        displayedStories[index],
-                        index,
-                        displayedStories,
-                      );
-                    },
+            if (userSnapshot.hasError) {
+              return SizedBox(
+                height: 112,
+                child: Center(
+                  child: Text(
+                    'Gagal memuat data pengguna.',
+                    style: TextStyle(color: textColor),
                   ),
-                  if (_isUploading)
-                    Positioned.fill(
-                      child: Container(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        child: const Center(
-                          child: CircularProgressIndicator(),
-                        ),
+                ),
+              );
+            }
+
+            final currentUser = userSnapshot.data!;
+
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: _firestore.collection('stories').snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return SizedBox(
+                    height: 112,
+                    child: Center(
+                      child: Text(
+                        'Gagal memuat Story.',
+                        style: TextStyle(color: textColor),
                       ),
                     ),
-                ],
-              ),
+                  );
+                }
+
+                if (!snapshot.hasData) {
+                  return const SizedBox(
+                    height: 112,
+                    child: Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                  );
+                }
+
+                final now = Timestamp.now();
+
+                final activeStories = snapshot.data!.docs.where((document) {
+                  final expiresAt = document.data()['expiresAt'];
+
+                  return expiresAt is Timestamp &&
+                      expiresAt.compareTo(now) > 0;
+                }).toList();
+
+                activeStories.sort((a, b) {
+                  final aTime = a.data()['createdAt'] as Timestamp?;
+                  final bTime = b.data()['createdAt'] as Timestamp?;
+
+                  return (aTime?.compareTo(bTime ?? Timestamp(0, 0)) ?? 0);
+                });
+
+                final displayedStories = _groupStories(
+                  activeStories,
+                  currentUser,
+                );
+
+                return SizedBox(
+                  height: 112,
+                  child: Stack(
+                    children: [
+                      ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        itemCount: displayedStories.length,
+                        itemBuilder: (context, index) {
+                          return _buildStoryItem(
+                            displayedStories[index],
+                            index,
+                            displayedStories,
+                            isDark,
+                          );
+                        },
+                      ),
+                      if (_isUploading)
+                        Positioned.fill(
+                          child: Container(
+                            color: Colors.black.withValues(alpha: 0.25),
+                            child: const Center(
+                              child: CircularProgressIndicator(),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
             );
           },
         );

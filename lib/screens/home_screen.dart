@@ -8,6 +8,7 @@ import '../components/storybar.dart';
 import '../models/post_model.dart';
 import '../services/media_firestore_service.dart';
 import '../services/supabase_storage_service.dart';
+import '../utils/theme_controller.dart';
 import '../widgets/posts/create_post_box.dart';
 import 'create_post_screen.dart';
 
@@ -83,114 +84,136 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showCreateMenu() {
+    final isDark = themeNotifier.value == ThemeMode.dark;
+
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor:
+          isDark ? const Color(0xFF242526) : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(20),
         ),
       ),
       builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(10),
+        return ValueListenableBuilder<ThemeMode>(
+          valueListenable: themeNotifier,
+          builder: (context, mode, child) {
+            final dark = mode == ThemeMode.dark;
+            final textColor = dark ? Colors.white : Colors.black;
+            final subtitleColor =
+                dark ? Colors.white70 : Colors.black54;
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: dark
+                              ? Colors.grey.shade600
+                              : Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Buat Konten',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ListTile(
+                      leading: const CircleAvatar(
+                        backgroundColor: Color(0xFFE8F0FE),
+                        child: Icon(
+                          Icons.grid_on,
+                          color: Color(0xFF1877F2),
+                        ),
+                      ),
+                      title: Text(
+                        'Post',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Bagikan foto dan cerita kamu',
+                        style: TextStyle(color: subtitleColor),
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _openCreatePost();
+                      },
+                    ),
+                    ListTile(
+                      leading: const CircleAvatar(
+                        backgroundColor: Color(0xFFE8F5E9),
+                        child: Icon(
+                          Icons.add_photo_alternate,
+                          color: Color(0xFF45BD62),
+                        ),
+                      ),
+                      title: Text(
+                        'Story',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Bagikan momen selama 24 jam',
+                        style: TextStyle(color: subtitleColor),
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _showMessage(
+                          'Fitur pembuatan Story akan ditambahkan.',
+                        );
+                      },
+                    ),
+                    ListTile(
+                      leading: const CircleAvatar(
+                        backgroundColor: Color(0xFFFCE8EC),
+                        child: Icon(
+                          Icons.video_library,
+                          color: Color(0xFFF3425F),
+                        ),
+                      ),
+                      title: Text(
+                        'Reel',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Bagikan video pendek',
+                        style: TextStyle(color: subtitleColor),
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _showMessage(
+                          'Fitur Reel akan ditambahkan.',
+                        );
+                      },
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Buat Konten',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFE8F0FE),
-                    child: Icon(
-                      Icons.grid_on,
-                      color: Color(0xFF1877F2),
-                    ),
-                  ),
-                  title: const Text(
-                    'Post',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: const Text(
-                    'Bagikan foto dan cerita kamu',
-                  ),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _openCreatePost();
-                  },
-                ),
-                ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFE8F5E9),
-                    child: Icon(
-                      Icons.add_photo_alternate,
-                      color: Color(0xFF45BD62),
-                    ),
-                  ),
-                  title: const Text(
-                    'Story',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: const Text(
-                    'Bagikan momen selama 24 jam',
-                  ),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _showMessage(
-                      'Fitur pembuatan Story akan ditambahkan.',
-                    );
-                  },
-                ),
-                ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFFCE8EC),
-                    child: Icon(
-                      Icons.video_library,
-                      color: Color(0xFFF3425F),
-                    ),
-                  ),
-                  title: const Text(
-                    'Reel',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: const Text(
-                    'Bagikan video pendek',
-                  ),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _showMessage(
-                      'Fitur Reel akan ditambahkan.',
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -549,82 +572,107 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF0F2F5),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          onPressed: _showCreateMenu,
-          icon: const Icon(
-            Icons.add,
-            color: Colors.black,
-            size: 30,
-          ),
-          tooltip: 'Buat konten',
-        ),
-        title: const Text(
-          'Untalk',
-          style: TextStyle(
-            fontSize: 27,
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-          ),
-        ),
-        actions: [
-          IconButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const NotificationsScreen(),
-                ),
-              );
-            },
-            icon: const Icon(
-              Icons.notifications_none,
-              color: Colors.black,
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (context, mode, child) {
+        final isDark = mode == ThemeMode.dark;
+
+        final backgroundColor = isDark
+            ? const Color(0xFF18191A)
+            : const Color(0xFFF0F2F5);
+
+        final surfaceColor = isDark
+            ? const Color(0xFF242526)
+            : Colors.white;
+
+        final textColor = isDark ? Colors.white : Colors.black;
+
+        final dividerColor = isDark
+            ? const Color(0xFF3A3B3C)
+            : const Color(0xFFEEEEEE);
+
+        return Scaffold(
+          backgroundColor: backgroundColor,
+          appBar: AppBar(
+            backgroundColor: surfaceColor,
+            elevation: 0,
+            centerTitle: true,
+            leading: IconButton(
+              onPressed: _showCreateMenu,
+              icon: Icon(
+                Icons.add,
+                color: textColor,
+                size: 30,
+              ),
+              tooltip: 'Buat konten',
             ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            const Storybar(),
-            const Divider(
-              height: 1,
-              thickness: 0.5,
-              color: Color(0xFFEEEEEE),
-            ),
-            GestureDetector(
-              onTap: _openCreatePost,
-              child: AbsorbPointer(
-                child: CreatePostBox(
-                  userName: _currentUserName,
-                  avatarUrl: _currentUserAvatar,
-                  onTap: _openCreatePost,
-                ),
+            title: Text(
+              'Untalk',
+              style: TextStyle(
+                fontSize: 27,
+                fontWeight: FontWeight.bold,
+                color: textColor,
               ),
             ),
-            Expanded(
-              child: _isLoadingPosts
-                  ? const Center(
-                      child: CircularProgressIndicator(),
-                    )
-                  : FeedList(
-                      posts: _posts,
-                      onLike: _toggleLike,
-                      onSave: _toggleSave,
-                      onDelete: _deletePost,
-                      currentUserName: _currentUserName,
+            actions: [
+              IconButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const NotificationsScreen(),
                     ),
+                  );
+                },
+                icon: Icon(
+                  Icons.notifications_none,
+                  color: textColor,
+                ),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                const Storybar(),
+                Divider(
+                  height: 1,
+                  thickness: 0.5,
+                  color: dividerColor,
+                ),
+                GestureDetector(
+                  onTap: _openCreatePost,
+                  child: AbsorbPointer(
+                    child: CreatePostBox(
+                      userName: _currentUserName,
+                      avatarUrl: _currentUserAvatar,
+                      onTap: _openCreatePost,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: _isLoadingPosts
+                      ? Center(
+                          child: CircularProgressIndicator(
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF1877F2),
+                          ),
+                        )
+                      : FeedList(
+                          posts: _posts,
+                          onLike: _toggleLike,
+                          onSave: _toggleSave,
+                          onDelete: _deletePost,
+                          currentUserName: _currentUserName,
+                        ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
