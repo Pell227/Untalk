@@ -20,8 +20,11 @@ import 'screens/chat_list.dart';
 import 'screens/search_screen.dart';
 
 import 'models/chat_model.dart';
+import 'services/chat_service.dart';
 import 'utils/chat_utils.dart';
 import 'utils/theme_controller.dart';
+import 'utils/settings_util.dart';
+import 'models/settings_model.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,6 +47,8 @@ Future<void> main() async {
 
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
 
+  ChatService.instance.start();
+
   runApp(const DemoApp());
 }
 
@@ -55,27 +60,44 @@ class DemoApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeNotifier,
       builder: (context, mode, _) {
-        return MaterialApp(
-          title: 'UNTALK',
-          debugShowCheckedModeBanner: false,
-          themeMode: mode,
-          theme: ThemeData(
-            colorSchemeSeed: const Color(0xFFAB1FCA),
-            useMaterial3: true,
-            brightness: Brightness.light,
-            scaffoldBackgroundColor: const Color(0xFFD1E3E1),
-            cardColor: Colors.white,
+        return ValueListenableBuilder<AppSettings>(
+          valueListenable: settingsNotifier, 
+          builder: (context, settings, _) {
+            return MaterialApp(
+              title: 'UNTALK',
+              debugShowCheckedModeBanner: false,
+              themeMode: mode,
+              locale: settings.language == AppLanguage.indonesian
+                ? const Locale('id')
+                : const Locale('en'),
+              theme: ThemeData(
+                colorSchemeSeed: const Color(0xFFAB1FCA),
+              useMaterial3: true,
+              brightness: Brightness.light,
+              scaffoldBackgroundColor: const Color(0xFFD1E3E1),
+              cardColor: Colors.white,
+            ),
+            darkTheme: ThemeData(
+              colorSchemeSeed: const Color(0xFFAB1FCA),
+              useMaterial3: true,
+              brightness: Brightness.dark,
+              scaffoldBackgroundColor: const Color(0xFF121212),
+              cardColor: const Color(0xFF1E1E1E),
           ),
-          darkTheme: ThemeData(
-            colorSchemeSeed: const Color(0xFFAB1FCA),
-            useMaterial3: true,
-            brightness: Brightness.dark,
-            scaffoldBackgroundColor: const Color(0xFF121212),
-            cardColor: const Color(0xFF1E1E1E),
-          ),
+          builder: (context, child) {
+            final mediaQuery = MediaQuery.of(context);
+            return MediaQuery (
+              data: mediaQuery.copyWith(
+                textScaler: TextScaler.linear(settings.fontScale),
+              ),
+              child: child ?? const SizedBox.shrink()
+            );
+          },
           home: const SplashScreen(),
           routes: {'/home': (context) => const MainShell()},
         );
+        },
+      );  
       },
     );
   }
@@ -114,8 +136,7 @@ class _MainShellState extends State<MainShell> {
                 MaterialPageRoute(builder: (_) => const ChatListScreen()),
               );
             },
-            onLongPress: simulateIncomingMessage,
-          );
+            );
         },
       ),
     );
@@ -192,5 +213,5 @@ class _MainShellState extends State<MainShell> {
         ),
       ),
     );
-  }
+  } 
 }

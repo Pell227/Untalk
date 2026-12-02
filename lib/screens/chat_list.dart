@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../components/chat.dart';
 import '../models/chat_model.dart';
+import '../services/chat_service.dart';
 import '../utils/chat_utils.dart';
-import '../components/bubble.dart';
+import 'new_chat_screen.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -14,8 +15,11 @@ class ChatListScreen extends StatefulWidget {
 }
 
 class _ChatListScreenState extends State<ChatListScreen> {
+  final ChatService _service = ChatService.instance;
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+
+  final Set<String> _removedIds = {};
 
   List<ChatModel> get _chats => chatsNotifier.value;
 
@@ -23,28 +27,52 @@ class _ChatListScreenState extends State<ChatListScreen> {
   void initState() {
     super.initState();
     chatsNotifier.addListener(_onChatsChanged);
+    chatsErrorNotifier.addListener(_onChatsChanged);
   }
 
   @override
   void dispose() {
     chatsNotifier.removeListener(_onChatsChanged);
+    chatsErrorNotifier.removeListener(_onChatsChanged);
     _searchController.dispose();
     super.dispose();
   }
 
   void _onChatsChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+
+    final ids = _chats.map((c) => c.id).toSet();
+    _removedIds.removeWhere((id) => !ids.contains(id));
+
+    setState(() {});
   }
 
-  Future<void> _loadChats() async {
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    chatsNotifier.value = sampleChats();
+  Future<void> _guard(
+    Future<void> Function() action, {
+    VoidCallback? onError,
+  }) async {
+    try {
+      await action();
+    } catch (error) {
+      if (!mounted) return;
+      onError?.call();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Something went wrong: $error')));
+    }
+  }
+
+  Future<void> _refresh() async {
+    try {
+      await _service.refresh();
+    } catch (_) {
+    }
   }
 
   List<ChatModel> get _visibleChats {
     final q = _query.trim().toLowerCase();
     final list = _chats
+        .where((c) => !_removedIds.contains(c.id))
         .where((c) => q.isEmpty || c.name.toLowerCase().contains(q))
         .toList();
 
@@ -55,14 +83,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
     return list;
   }
 
-  void _update(String id, ChatModel Function(ChatModel) fn) {
-    chatsNotifier.value = [
-      for (final c in _chats) c.id == id ? fn(c) : c,
-    ];
-  }
-
   void _delete(ChatModel chat) {
-    chatsNotifier.value = _chats.where((c) => c.id != chat.id).toList();
+    setState(() => _removedIds.add(chat.id));
+    _guard(
+      () => _service.setHidden(chat.id, true),
+      onError: () => setState(() => _removedIds.remove(chat.id)),
+    );
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -71,16 +98,24 @@ class _ChatListScreenState extends State<ChatListScreen> {
           duration: const Duration(seconds: 3),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () => chatsNotifier.value = [..._chats, chat],
+            onPressed: () {
+              _guard(() => _service.setHidden(chat.id, false));
+              if (mounted) setState(() => _removedIds.remove(chat.id));
+            },
           ),
         ),
       );
   }
 
   void _openChat(ChatModel chat) {
-    _update(chat.id, (c) => c.copyWith(unreadCount: 0));
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => ChatRoomScreen(chat: chat)),
+    );
+  }
+
+  void _openNewChat() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const NewChatScreen()),
     );
   }
 
@@ -122,9 +157,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 ),
                 title: Text(chat.hasUnread ? 'Mark as read' : 'Mark as unread'),
                 onTap: () => run(
-                  () => _update(
-                    chat.id,
-                    (c) => c.copyWith(unreadCount: c.hasUnread ? 0 : 1),
+                  () => _guard(
+                    () => chat.hasUnread
+                        ? _service.markRead(chat.id)
+                        : _service.setUnread(chat.id, 1),
                   ),
                 ),
               ),
@@ -136,7 +172,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 ),
                 title: Text(chat.isPinned ? 'Unpin' : 'Pin to top'),
                 onTap: () => run(
-                  () => _update(chat.id, (c) => c.copyWith(isPinned: !c.isPinned)),
+                  () => _guard(
+                    () => _service.setPinned(chat.id, !chat.isPinned),
+                  ),
                 ),
               ),
               ListTile(
@@ -147,7 +185,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 ),
                 title: Text(chat.isMuted ? 'Unmute' : 'Mute notifications'),
                 onTap: () => run(
-                  () => _update(chat.id, (c) => c.copyWith(isMuted: !c.isMuted)),
+                  () => _guard(
+                    () => _service.setMuted(chat.id, !chat.isMuted),
+                  ),
                 ),
               ),
               ListTile(
@@ -171,6 +211,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   @override
   Widget build(BuildContext context) {
     final chats = _visibleChats;
+    final error = chatsErrorNotifier.value;
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
 
@@ -191,8 +232,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
         actions: [
           IconButton(
             tooltip: 'New message',
-            onPressed: () {
-            },
+            onPressed: _openNewChat,
             icon: Icon(Icons.edit_square, color: onSurface),
           ),
           const SizedBox(width: 4),
@@ -202,37 +242,39 @@ class _ChatListScreenState extends State<ChatListScreen> {
         children: [
           _buildSearchBar(),
           Expanded(
-            child: RefreshIndicator(
-              onRefresh: _loadChats,
-              child: chats.isEmpty
-                  ? _buildEmptyState()
-                  : ListView.builder(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      itemCount: chats.length,
-                      itemBuilder: (context, i) {
-                        final chat = chats[i];
-                        return Dismissible(
-                          key: ValueKey(chat.id),
-                          direction: DismissDirection.endToStart,
-                          onDismissed: (_) => _delete(chat),
-                          background: Container(
-                            color: const Color(0xFFE41E3F),
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.only(right: 20),
-                            child: const Icon(
-                              Icons.delete_outline_rounded,
-                              color: Colors.white,
-                            ),
+            child: error != null && chats.isEmpty
+                ? _buildErrorState(error)
+                : RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: chats.isEmpty
+                        ? _buildEmptyState()
+                        : ListView.builder(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            itemCount: chats.length,
+                            itemBuilder: (context, i) {
+                              final chat = chats[i];
+                              return Dismissible(
+                                key: ValueKey(chat.id),
+                                direction: DismissDirection.endToStart,
+                                onDismissed: (_) => _delete(chat),
+                                background: Container(
+                                  color: const Color(0xFFE41E3F),
+                                  alignment: Alignment.centerRight,
+                                  padding: const EdgeInsets.only(right: 20),
+                                  child: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                child: ChatListTile(
+                                  chat: chat,
+                                  onTap: () => _openChat(chat),
+                                  onLongPress: () => _openOptionsSheet(chat),
+                                ),
+                              );
+                            },
                           ),
-                          child: ChatListTile(
-                            chat: chat,
-                            onTap: () => _openChat(chat),
-                            onLongPress: () => _openOptionsSheet(chat),
-                          ),
-                        );
-                      },
-                    ),
-            ),
+                  ),
           ),
         ],
       ),
@@ -303,6 +345,16 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   color: onSurface.withValues(alpha: 0.6),
                 ),
               ),
+              if (!searching) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Tap the pencil to start one.',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: onSurface.withValues(alpha: 0.45),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -310,57 +362,48 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
-  List<ChatModel> _sampleData() {
-    final now = DateTime.now();
-    return [
-      ChatModel(
-        id: 'c1',
-        name: 'Felisia',
-        lastMessage: 'Are you coming to the meeting later?',
-        lastMessageAt: now.subtract(const Duration(minutes: 3)),
-        unreadCount: 2,
-        isOnline: true,
-        isPinned: true,
+  Widget _buildErrorState(Object error) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.error_outline_rounded,
+              size: 56,
+              color: onSurface.withValues(alpha: 0.25),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              "Couldn't load your chats",
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: onSurface.withValues(alpha: 0.6),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '$error',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: onSurface.withValues(alpha: 0.45),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: _service.retry,
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
       ),
-      ChatModel(
-        id: 'c2',
-        name: 'Yael',
-        lastMessage: 'Sent you the slides',
-        lastMessageAt: now.subtract(const Duration(minutes: 40)),
-        lastMessageIsMine: true,
-        lastMessageIsRead: true,
-        isOnline: true,
-      ),
-      ChatModel(
-        id: 'c3',
-        name: 'Mobprog Group',
-        lastMessage: 'William: deadline is on Friday',
-        lastMessageAt: now.subtract(const Duration(hours: 3)),
-        unreadCount: 14,
-        isMuted: true,
-        isGroup: true,
-      ),
-      ChatModel(
-        id: 'c4',
-        name: 'Azzarqy',
-        lastMessage: 'Okay, see you tomorrow!',
-        lastMessageAt: now.subtract(const Duration(days: 1, hours: 2)),
-        lastMessageIsMine: true,
-        lastMessageIsRead: false,
-      ),
-      ChatModel(
-        id: 'c5',
-        name: 'Budi',
-        lastMessage: 'Thanks bro 🙏',
-        lastMessageAt: now.subtract(const Duration(days: 3)),
-      ),
-      ChatModel(
-        id: 'c6',
-        name: 'Sinta',
-        lastMessage: 'Can you send me the photo from last week?',
-        lastMessageAt: now.subtract(const Duration(days: 12)),
-        unreadCount: 1,
-      ),
-    ];
+    );
   }
 }

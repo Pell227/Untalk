@@ -9,7 +9,9 @@ class ChatBubble extends StatelessWidget {
   final bool isLastInGroup;
 
   final bool showMeta;
+
   final bool showSenderName;
+
   final Widget? avatar;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
