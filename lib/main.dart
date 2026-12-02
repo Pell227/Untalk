@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'firebase_options.dart';
 import 'screens/splash_screen.dart';
@@ -7,12 +8,15 @@ import 'components/navbar.dart';
 import 'components/navbar_anim.dart';
 import 'screens/profile.dart';
 import 'screens/home_screen.dart';
+import 'screens/friend_screen.dart';
+import 'screens/reels_screen.dart';
 import 'components/clapperboard.dart';
 import 'screens/chat_list.dart';
 import 'utils/theme_controller.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await dotenv.load(fileName: '.env');
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const DemoApp());
 }
@@ -68,7 +72,7 @@ class _MainShellState extends State<MainShell> {
     HomeScreen(),
     ChatListScreen(),
     Center(child: Text('Search')),
-    Center(child: Text('Reels')),
+    ReelsScreen(),
     ProfileScreen(),
   ];
 
@@ -105,22 +109,20 @@ class _MainShellState extends State<MainShell> {
       ),
     ];
 
-  const NavItem(
-    icon: Icons.search_outlined,
-    activeIcon: Icons.search_rounded,
-    label: 'Search',
-    scanMotion: true,
-  );
-  NavItem(   // no const here
-    icon: Icons.movie_outlined,
-    activeIcon: Icons.movie_rounded,
-    label: 'Reels',
-    iconBuilder: (color, isActive) => ClapperboardIcon(
-      color: color,
-      filled: isActive,
-      play: isActive,
-    ),
-  );
+    const NavItem(
+      icon: Icons.search_outlined,
+      activeIcon: Icons.search_rounded,
+      label: 'Search',
+      scanMotion: true,
+    );
+    NavItem(
+      // no const here
+      icon: Icons.movie_outlined,
+      activeIcon: Icons.movie_rounded,
+      label: 'Reels',
+      iconBuilder: (color, isActive) =>
+          ClapperboardIcon(color: color, filled: isActive, play: isActive),
+    );
 
     return Scaffold(
       body: IndexedStack(index: _index, children: _pages),

@@ -18,6 +18,9 @@ class PostHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasProfileImage =
+        profileImage != null && profileImage!.trim().isNotEmpty;
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: 12,
@@ -29,10 +32,12 @@ class PostHeader extends StatelessWidget {
           CircleAvatar(
             radius: 21,
             backgroundColor: Colors.blueGrey.shade100,
-            backgroundImage: profileImage != null
+            backgroundImage: hasProfileImage
                 ? NetworkImage(profileImage!)
                 : null,
-            child: profileImage == null
+            onBackgroundImageError:
+                hasProfileImage ? (_, __) {} : null,
+            child: !hasProfileImage
                 ? Text(
                     initial,
                     style: const TextStyle(
@@ -73,7 +78,7 @@ class PostHeader extends StatelessWidget {
 
           // Tombol menu
           IconButton(
-            onPressed: onMenuTap ?? () {},
+            onPressed: onMenuTap,
             icon: const Icon(
               Icons.more_horiz,
               color: Colors.black,
