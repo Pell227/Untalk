@@ -11,6 +11,7 @@ import '../services/supabase_storage_service.dart';
 import '../utils/theme_controller.dart';
 import '../widgets/posts/create_post_box.dart';
 import 'create_post_screen.dart';
+import 'create_story_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -81,6 +82,28 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _openCreateStory() async {
+    final user = _currentUser;
+
+    if (user == null) {
+      _showMessage('Silakan login terlebih dahulu.');
+      return;
+    }
+
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const CreateStoryScreen(),
+      ),
+    );
+
+    if (!mounted) return;
+
+    if (result == true) {
+      _showMessage('Story berhasil dibagikan!');
+    }
   }
 
   void _showCreateMenu() {
@@ -178,9 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       onTap: () {
                         Navigator.pop(sheetContext);
-                        _showMessage(
-                          'Fitur pembuatan Story akan ditambahkan.',
-                        );
+                        _openCreateStory();
                       },
                     ),
                     ListTile(

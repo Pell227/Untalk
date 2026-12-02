@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -303,7 +304,11 @@ class _PostCardState extends State<PostCard>
         alignment: Alignment.center,
         children: [
           if (type == 'video')
-            _PostVideoPlayer(url: url)
+            _PostVideoPlayer(
+              key: ValueKey(url),
+              url: url,
+              isActive: index == _currentImageIndex,
+            )
           else
             _buildNetworkImage(url, isDark),
           _buildHeartAnimation(),
@@ -458,9 +463,12 @@ class _PostCardState extends State<PostCard>
 
 class _PostVideoPlayer extends StatefulWidget {
   final String url;
+  final bool isActive;
 
   const _PostVideoPlayer({
+    super.key,
     required this.url,
+    required this.isActive,
   });
 
   @override
@@ -470,32 +478,89 @@ class _PostVideoPlayer extends StatefulWidget {
 class _PostVideoPlayerState extends State<_PostVideoPlayer> {
   VideoPlayerController? _controller;
   bool _hasError = false;
+  bool _isInitializing = false;
 
   @override
   void initState() {
     super.initState();
-    _initializeVideo();
+
+    if (widget.isActive) {
+      _initializeVideo();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _PostVideoPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.url != widget.url) {
+      _resetController();
+
+      if (widget.isActive) {
+        _initializeVideo();
+      }
+
+      return;
+    }
+
+    if (oldWidget.isActive != widget.isActive) {
+      if (widget.isActive) {
+        if (_controller == null && !_isInitializing) {
+          _initializeVideo();
+        }
+      } else {
+        _controller?.pause();
+      }
+    }
+  }
+
+  Future<void> _resetController() async {
+    final oldController = _controller;
+    _controller = null;
+    _hasError = false;
+    _isInitializing = false;
+
+    if (oldController != null) {
+      await oldController.dispose();
+    }
   }
 
   Future<void> _initializeVideo() async {
+    if (_isInitializing || !widget.isActive) return;
+
+    _isInitializing = true;
+
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(widget.url),
+    );
+
+    _controller = controller;
+
     try {
-      final controller = VideoPlayerController.networkUrl(
-        Uri.parse(widget.url),
-      );
-
-      _controller = controller;
-
       await controller.initialize();
+
+      if (!mounted || _controller != controller) {
+        await controller.dispose();
+        return;
+      }
+
       await controller.setLooping(true);
 
-      if (!mounted) return;
+      if (!mounted || _controller != controller) return;
 
-      setState(() {});
+      setState(() {
+        _hasError = false;
+        _isInitializing = false;
+      });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || _controller != controller) {
+        await controller.dispose();
+        return;
+      }
 
       setState(() {
         _hasError = true;
+        _isInitializing = false;
       });
     }
   }
@@ -503,7 +568,11 @@ class _PostVideoPlayerState extends State<_PostVideoPlayer> {
   Future<void> _togglePlayback() async {
     final controller = _controller;
 
-    if (controller == null || !controller.value.isInitialized) return;
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        !widget.isActive) {
+      return;
+    }
 
     if (controller.value.isPlaying) {
       await controller.pause();
@@ -556,9 +625,15 @@ class _PostVideoPlayerState extends State<_PostVideoPlayer> {
         height: 300,
         color: Colors.black,
         alignment: Alignment.center,
-        child: const CircularProgressIndicator(
-          color: Colors.white,
-        ),
+        child: widget.isActive
+            ? const CircularProgressIndicator(
+                color: Colors.white,
+              )
+            : const Icon(
+                Icons.play_circle_outline,
+                color: Colors.white70,
+                size: 48,
+              ),
       );
     }
 

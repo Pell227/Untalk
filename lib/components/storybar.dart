@@ -4,9 +4,9 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../services/media_picker_service.dart';
 import '../utils/theme_controller.dart';
 import 'storyup.dart';
 
@@ -18,7 +18,6 @@ class Storybar extends StatefulWidget {
 }
 
 class _StorybarState extends State<Storybar> {
-  final ImagePicker _picker = ImagePicker();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final SupabaseClient _supabase = Supabase.instance.client;
 
@@ -46,10 +45,13 @@ class _StorybarState extends State<Storybar> {
     return {
       'userId': user.uid,
       'name': name.toString(),
+      'username': name.toString(),
       'initial': name.toString().isNotEmpty
           ? name.toString()[0].toUpperCase()
           : 'U',
-      'avatarUrl': data['photoUrl'] ?? data['avatarUrl'] ?? user.photoURL,
+      'avatarUrl': data['photoUrl'] ??
+          data['avatarUrl'] ??
+          user.photoURL,
     };
   }
 
@@ -68,6 +70,7 @@ class _StorybarState extends State<Storybar> {
       'webm': 'video/webm',
       '3gp': 'video/3gpp',
       'avi': 'video/x-msvideo',
+      'mkv': 'video/x-matroska',
     };
 
     final contentType = types[extension];
@@ -82,17 +85,21 @@ class _StorybarState extends State<Storybar> {
   Future<void> pickStoryMedia() async {
     if (_isUploading) return;
 
+    String? uploadedStoragePath;
+
     try {
-      final XFile? media = await _picker.pickMedia(
-        imageQuality: 85,
+      final selectedMedia = await MediaPickerService.pickMedia(
+        context,
+        allowMultiple: false,
       );
 
-      if (media == null || !mounted) return;
+      if (!mounted || selectedMedia.isEmpty) return;
 
       setState(() {
         _isUploading = true;
       });
 
+      final media = selectedMedia.first;
       final userData = await _getCurrentUserData();
       final file = File(media.path);
 
@@ -101,6 +108,7 @@ class _StorybarState extends State<Storybar> {
       }
 
       final fileName = media.path.split(RegExp(r'[/\\]')).last;
+
       final extension = fileName.contains('.')
           ? fileName.split('.').last.toLowerCase()
           : '';
@@ -124,6 +132,8 @@ class _StorybarState extends State<Storybar> {
         ),
       );
 
+      uploadedStoragePath = storagePath;
+
       final mediaUrl = _supabase.storage
           .from(_bucket)
           .getPublicUrl(storagePath);
@@ -135,6 +145,7 @@ class _StorybarState extends State<Storybar> {
         'mediaUrl': mediaUrl,
         'storagePath': storagePath,
         'type': isVideo ? 'video' : 'image',
+        'caption': '',
         'createdAt': Timestamp.fromDate(now),
         'expiresAt': Timestamp.fromDate(
           now.add(const Duration(hours: 24)),
@@ -151,6 +162,14 @@ class _StorybarState extends State<Storybar> {
         ),
       );
     } catch (e) {
+      if (uploadedStoragePath != null) {
+        try {
+          await _supabase.storage
+              .from(_bucket)
+              .remove([uploadedStoragePath]);
+        } catch (_) {}
+      }
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -186,12 +205,17 @@ class _StorybarState extends State<Storybar> {
           viewedBy.map((e) => e.toString()).contains(currentUserId);
 
       grouped.putIfAbsent(userId, () {
-        final name = data['name']?.toString() ?? 'User';
+        final name = (data['username'] ??
+                data['name'] ??
+                'User')
+            .toString();
 
         return {
           'userId': userId,
           'name': name,
-          'initial': name.isNotEmpty ? name[0].toUpperCase() : 'U',
+          'initial': name.isNotEmpty
+              ? name[0].toUpperCase()
+              : 'U',
           'avatarUrl': data['avatarUrl'],
           'isMe': userId == currentUserId,
           'isViewed': true,
@@ -203,11 +227,15 @@ class _StorybarState extends State<Storybar> {
         'id': document.id,
         'userId': userId,
         'type': data['type'] ?? 'image',
-        'imageUrl': data['type'] == 'image' ? data['mediaUrl'] : null,
-        'videoUrl': data['type'] == 'video' ? data['mediaUrl'] : null,
+        'imageUrl':
+            data['type'] == 'image' ? data['mediaUrl'] : null,
+        'videoUrl':
+            data['type'] == 'video' ? data['mediaUrl'] : null,
         'mediaUrl': data['mediaUrl'],
         'storagePath': data['storagePath'],
+        'caption': data['caption'] ?? '',
         'createdAt': data['createdAt'],
+        'expiresAt': data['expiresAt'],
         'reactions': data['reactions'] ?? <String>[],
         'viewedBy': viewedBy ?? <String>[],
       });
@@ -275,26 +303,28 @@ class _StorybarState extends State<Storybar> {
 
     final surfaceColor =
         isDark ? const Color(0xFF242526) : Colors.white;
+
     final textColor =
         isDark ? Colors.white : const Color(0xFF1C1E21);
+
     final secondaryTextColor =
         isDark ? Colors.white60 : Colors.grey;
 
-    return GestureDetector(
-      onTap: () {
-        if (isMe && (story['items'] as List).isEmpty) {
-          pickStoryMedia();
-        } else {
-          openStory(displayedStories, index);
-        }
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 7),
-        child: Column(
-          children: [
-            Stack(
-              children: [
-                Container(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 7),
+      child: Column(
+        children: [
+          Stack(
+            children: [
+              GestureDetector(
+                onTap: () {
+                  if (isMe && (story['items'] as List).isEmpty) {
+                    pickStoryMedia();
+                  } else {
+                    openStory(displayedStories, index);
+                  }
+                },
+                child: Container(
                   width: 66,
                   height: 66,
                   padding: const EdgeInsets.all(3),
@@ -348,10 +378,13 @@ class _StorybarState extends State<Storybar> {
                     ),
                   ),
                 ),
-                if (isMe)
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
+              ),
+              if (isMe)
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: GestureDetector(
+                    onTap: _isUploading ? null : pickStoryMedia,
                     child: Container(
                       width: 23,
                       height: 23,
@@ -370,24 +403,24 @@ class _StorybarState extends State<Storybar> {
                       ),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 5),
-            SizedBox(
-              width: 72,
-              child: Text(
-                isMe ? 'Your Story' : story['name'] as String,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: isViewed ? secondaryTextColor : textColor,
-                  fontWeight: FontWeight.w500,
                 ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          SizedBox(
+            width: 72,
+            child: Text(
+              isMe ? 'Your Story' : story['name'] as String,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: isViewed ? secondaryTextColor : textColor,
+                fontWeight: FontWeight.w500,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -440,7 +473,8 @@ class _StorybarState extends State<Storybar> {
 
             final currentUser = userSnapshot.data!;
 
-            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            return StreamBuilder<
+                QuerySnapshot<Map<String, dynamic>>>(
               stream: _firestore.collection('stories').snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
@@ -466,7 +500,8 @@ class _StorybarState extends State<Storybar> {
 
                 final now = Timestamp.now();
 
-                final activeStories = snapshot.data!.docs.where((document) {
+                final activeStories =
+                    snapshot.data!.docs.where((document) {
                   final expiresAt = document.data()['expiresAt'];
 
                   return expiresAt is Timestamp &&
@@ -474,10 +509,16 @@ class _StorybarState extends State<Storybar> {
                 }).toList();
 
                 activeStories.sort((a, b) {
-                  final aTime = a.data()['createdAt'] as Timestamp?;
-                  final bTime = b.data()['createdAt'] as Timestamp?;
+                  final aTime =
+                      a.data()['createdAt'] as Timestamp?;
 
-                  return (aTime?.compareTo(bTime ?? Timestamp(0, 0)) ?? 0);
+                  final bTime =
+                      b.data()['createdAt'] as Timestamp?;
+
+                  return (aTime?.compareTo(
+                        bTime ?? Timestamp(0, 0),
+                      ) ??
+                      0);
                 });
 
                 final displayedStories = _groupStories(
@@ -508,7 +549,9 @@ class _StorybarState extends State<Storybar> {
                       if (_isUploading)
                         Positioned.fill(
                           child: Container(
-                            color: Colors.black.withValues(alpha: 0.25),
+                            color: Colors.black.withValues(
+                              alpha: 0.25,
+                            ),
                             child: const Center(
                               child: CircularProgressIndicator(),
                             ),

@@ -38,16 +38,23 @@ class _StoryupState extends State<Storyup>
   bool _isLoading = true;
   bool _isDeleting = false;
   bool _isAdvancing = false;
+  bool _isReacting = false;
 
   String get _currentUserId => _auth.currentUser?.uid ?? '';
 
   Map<String, dynamic> get _currentStory {
-    if (_currentItems.isEmpty) return {};
+    if (_currentItems.isEmpty ||
+        _currentItemIndex < 0 ||
+        _currentItemIndex >= _currentItems.length) {
+      return {};
+    }
+
     return _currentItems[_currentItemIndex];
   }
 
   bool get _isMyStory {
-    return _currentStory['userId']?.toString() == _currentUserId;
+    return _currentStory['userId']?.toString() == _currentUserId &&
+        _currentUserId.isNotEmpty;
   }
 
   bool get _hasReacted {
@@ -66,7 +73,9 @@ class _StoryupState extends State<Storyup>
       duration: const Duration(seconds: 5),
     );
 
-    _loadCurrentStory();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadCurrentStory();
+    });
   }
 
   @override
@@ -98,22 +107,38 @@ class _StoryupState extends State<Storyup>
     return [];
   }
 
+  int _findNextNonEmptyGroup(int startIndex) {
+    for (int i = startIndex; i < widget.stories.length; i++) {
+      if (_getItems(widget.stories[i]).isNotEmpty) {
+        return i;
+      }
+    }
+
+    return -1;
+  }
+
+  int _findPreviousNonEmptyGroup(int startIndex) {
+    for (int i = startIndex; i >= 0; i--) {
+      if (_getItems(widget.stories[i]).isNotEmpty) {
+        return i;
+      }
+    }
+
+    return -1;
+  }
+
   Future<void> _loadCurrentStory() async {
     if (!mounted) return;
 
-    if (_currentStoryIndex < 0 ||
-        _currentStoryIndex >= widget.stories.length) {
+    final validIndex = _findNextNonEmptyGroup(_currentStoryIndex);
+
+    if (validIndex == -1) {
       Navigator.pop(context);
       return;
     }
 
-    final group = widget.stories[_currentStoryIndex];
-    _currentItems = _getItems(group);
-
-    if (_currentItems.isEmpty) {
-      _nextUser();
-      return;
-    }
+    _currentStoryIndex = validIndex;
+    _currentItems = _getItems(widget.stories[_currentStoryIndex]);
 
     if (_currentItemIndex < 0 ||
         _currentItemIndex >= _currentItems.length) {
@@ -135,7 +160,10 @@ class _StoryupState extends State<Storyup>
     _videoController = null;
 
     previousController?.removeListener(_videoListener);
-    await previousController?.dispose();
+
+    if (previousController != null) {
+      await previousController.dispose();
+    }
 
     if (!mounted) return;
 
@@ -147,6 +175,7 @@ class _StoryupState extends State<Storyup>
 
     setState(() {
       _isLoading = true;
+      _isReacting = false;
     });
 
     await _markAsViewed(story);
@@ -163,19 +192,24 @@ class _StoryupState extends State<Storyup>
     if (type == 'video' && videoUrl.isNotEmpty) {
       await _initializeVideo(videoUrl);
     } else {
-      setState(() {
-        _isLoading = false;
-      });
-
-      _progressController.duration =
-          const Duration(seconds: 5);
-
-      _progressController.forward().then((_) {
-        if (mounted && !_isAdvancing) {
-          _nextItem();
-        }
-      });
+      _showImageStory();
     }
+  }
+
+  void _showImageStory() {
+    if (!mounted) return;
+
+    setState(() {
+      _isLoading = false;
+    });
+
+    _progressController.duration = const Duration(seconds: 5);
+
+    _progressController.forward().then((_) {
+      if (mounted && !_isAdvancing) {
+        _nextItem();
+      }
+    });
   }
 
   Future<void> _markAsViewed(
@@ -214,8 +248,10 @@ class _StoryupState extends State<Storyup>
   }
 
   Future<void> _initializeVideo(String videoUrl) async {
+    VideoPlayerController? controller;
+
     try {
-      final controller = VideoPlayerController.networkUrl(
+      controller = VideoPlayerController.networkUrl(
         Uri.parse(videoUrl),
       );
 
@@ -231,44 +267,44 @@ class _StoryupState extends State<Storyup>
       final duration = controller.value.duration;
 
       if (duration.inMilliseconds <= 0) {
-        _nextItem();
+        _showImageStory();
         return;
       }
+
+      controller.addListener(_videoListener);
+
+      _progressController.duration = duration;
 
       setState(() {
         _isLoading = false;
       });
 
-      _progressController.duration = duration;
-
-      controller.addListener(_videoListener);
-
       await controller.play();
+
+      if (!mounted || _videoController != controller) return;
+
       _progressController.forward();
     } catch (e) {
       debugPrint('Gagal memutar video story: $e');
 
+      controller?.removeListener(_videoListener);
+
+      if (_videoController == controller) {
+        _videoController = null;
+      }
+
+      await controller?.dispose();
+
       if (!mounted) return;
 
-      setState(() {
-        _isLoading = false;
-      });
-
-      _progressController.duration =
-          const Duration(seconds: 5);
-
-      _progressController.forward().then((_) {
-        if (mounted && !_isAdvancing) {
-          _nextItem();
-        }
-      });
+      _showImageStory();
     }
   }
 
   void _videoListener() {
     final controller = _videoController;
 
-    if (controller == null || !mounted) return;
+    if (controller == null || !mounted || _isAdvancing) return;
 
     if (controller.value.hasError) {
       _nextItem();
@@ -276,15 +312,19 @@ class _StoryupState extends State<Storyup>
     }
 
     if (controller.value.isInitialized &&
-        controller.value.position >=
-            controller.value.duration &&
-        controller.value.duration.inMilliseconds > 0) {
+        controller.value.duration.inMilliseconds > 0 &&
+        controller.value.position >= controller.value.duration) {
       _nextItem();
     }
   }
 
   void _nextItem() {
-    if (!mounted || _isAdvancing) return;
+    if (!mounted ||
+        _isAdvancing ||
+        _isLoading ||
+        _isDeleting) {
+      return;
+    }
 
     _isAdvancing = true;
 
@@ -300,7 +340,12 @@ class _StoryupState extends State<Storyup>
   }
 
   void _previousItem() {
-    if (!mounted || _isAdvancing) return;
+    if (!mounted ||
+        _isAdvancing ||
+        _isLoading ||
+        _isDeleting) {
+      return;
+    }
 
     _isAdvancing = true;
 
@@ -310,42 +355,59 @@ class _StoryupState extends State<Storyup>
       });
 
       _startStory();
-    } else if (_currentStoryIndex > 0) {
-      setState(() {
-        _currentStoryIndex--;
-      });
+      return;
+    }
 
+    final previousGroupIndex =
+        _findPreviousNonEmptyGroup(_currentStoryIndex - 1);
+
+    if (previousGroupIndex == -1) {
+      _isAdvancing = false;
+      _startStory();
+      return;
+    }
+
+    setState(() {
+      _currentStoryIndex = previousGroupIndex;
       _currentItems = _getItems(
         widget.stories[_currentStoryIndex],
       );
+      _currentItemIndex = _currentItems.length - 1;
+    });
 
-      _currentItemIndex = _currentItems.isNotEmpty
-          ? _currentItems.length - 1
-          : 0;
-
-      _loadCurrentStory();
-    } else {
-      _isAdvancing = false;
-      _startStory();
-    }
+    _startStory();
   }
 
   void _nextUser() {
     if (!mounted) return;
 
-    if (_currentStoryIndex < widget.stories.length - 1) {
-      setState(() {
-        _currentStoryIndex++;
-        _currentItemIndex = 0;
-      });
+    final nextGroupIndex =
+        _findNextNonEmptyGroup(_currentStoryIndex + 1);
 
-      _loadCurrentStory();
-    } else {
+    if (nextGroupIndex == -1) {
       Navigator.pop(context);
+      return;
     }
+
+    setState(() {
+      _currentStoryIndex = nextGroupIndex;
+      _currentItemIndex = 0;
+      _currentItems = _getItems(
+        widget.stories[_currentStoryIndex],
+      );
+    });
+
+    _startStory();
   }
 
   void _handleTap(TapUpDetails details) {
+    if (_isLoading ||
+        _isDeleting ||
+        _isAdvancing ||
+        !mounted) {
+      return;
+    }
+
     final width = MediaQuery.of(context).size.width;
     final dx = details.globalPosition.dx;
 
@@ -357,7 +419,13 @@ class _StoryupState extends State<Storyup>
   }
 
   Future<void> _toggleReaction() async {
-    if (_isMyStory || _currentUserId.isEmpty) return;
+    if (_isMyStory ||
+        _currentUserId.isEmpty ||
+        _isReacting ||
+        _isLoading ||
+        _isDeleting) {
+      return;
+    }
 
     final storyId = _currentStory['id']?.toString();
 
@@ -366,6 +434,8 @@ class _StoryupState extends State<Storyup>
     final alreadyReacted = _hasReacted;
 
     setState(() {
+      _isReacting = true;
+
       if (alreadyReacted) {
         _reactions.remove(_currentUserId);
       } else {
@@ -387,11 +457,15 @@ class _StoryupState extends State<Storyup>
               ]),
       });
     } catch (e) {
+      debugPrint('Gagal mengirim reaksi: $e');
+
       if (!mounted) return;
 
       setState(() {
         if (alreadyReacted) {
-          _reactions.add(_currentUserId);
+          if (!_reactions.contains(_currentUserId)) {
+            _reactions.add(_currentUserId);
+          }
         } else {
           _reactions.remove(_currentUserId);
         }
@@ -402,17 +476,25 @@ class _StoryupState extends State<Storyup>
           content: Text('Gagal mengirim reaksi'),
         ),
       );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isReacting = false;
+        });
+      }
     }
   }
 
   Future<void> _deleteCurrentStory() async {
+    if (_isDeleting || _isLoading || _isAdvancing) return;
+
     final storyId = _currentStory['id']?.toString();
 
     if (storyId == null || storyId.isEmpty) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Hapus Story?'),
           content: const Text(
@@ -421,13 +503,13 @@ class _StoryupState extends State<Storyup>
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(context, false);
+                Navigator.pop(dialogContext, false);
               },
               child: const Text('Batal'),
             ),
             TextButton(
               onPressed: () {
-                Navigator.pop(context, true);
+                Navigator.pop(dialogContext, true);
               },
               child: const Text(
                 'Hapus',
@@ -468,20 +550,26 @@ class _StoryupState extends State<Storyup>
 
       if (!mounted) return;
 
-      setState(() {
-        _isDeleting = false;
-      });
-
       if (_currentItems.isNotEmpty) {
         if (_currentItemIndex >= _currentItems.length) {
           _currentItemIndex = _currentItems.length - 1;
         }
 
+        setState(() {
+          _isDeleting = false;
+        });
+
         _startStory();
       } else {
+        setState(() {
+          _isDeleting = false;
+        });
+
         _nextUser();
       }
     } catch (e) {
+      debugPrint('Gagal menghapus story: $e');
+
       if (!mounted) return;
 
       setState(() {
@@ -705,7 +793,7 @@ class _StoryupState extends State<Storyup>
         ),
         if (_isMyStory)
           IconButton(
-            onPressed: _isDeleting
+            onPressed: _isDeleting || _isLoading
                 ? null
                 : _deleteCurrentStory,
             icon: _isDeleting
@@ -743,7 +831,7 @@ class _StoryupState extends State<Storyup>
     return Align(
       alignment: Alignment.centerRight,
       child: IconButton(
-        onPressed: _toggleReaction,
+        onPressed: _isReacting ? null : _toggleReaction,
         icon: Icon(
           _hasReacted
               ? Icons.favorite
