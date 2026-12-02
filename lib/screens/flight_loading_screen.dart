@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 class FlightLoadingScreen extends StatefulWidget {
@@ -63,7 +64,6 @@ class _FlightLoadingScreenState extends State<FlightLoadingScreen>
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Bingkai Oval / Stadium berisi Animasi Pesawat & Awan
                 ClipRRect(
                   borderRadius: BorderRadius.circular(130),
                   child: SizedBox(
@@ -83,7 +83,6 @@ class _FlightLoadingScreenState extends State<FlightLoadingScreen>
                 ),
                 const SizedBox(height: 36),
 
-                // Judul Tebal di Bawah Oval
                 Text(
                   widget.title,
                   textAlign: TextAlign.center,
@@ -168,7 +167,7 @@ class _FlightIllustrationPainter extends CustomPainter {
 
     canvas.save();
     canvas.translate(w * 0.52 + climbX, h * 0.47 + hoverY);
-    canvas.rotate(-0.36); // Sudut pesawat menanjak ke kanan atas
+    canvas.rotate(-0.36);
 
     final trailPaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.55)

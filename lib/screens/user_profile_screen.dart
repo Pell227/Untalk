@@ -107,14 +107,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   List<String> _extractPostImageUrls(_Json data) {
     final urls = <String>[];
 
-    // Format imageUrl
     final singleUrl = (data['imageUrl'] as String?)?.trim() ?? '';
 
     if (singleUrl.isNotEmpty) {
       urls.add(singleUrl);
     }
 
-    // Format imageUrls
     final listUrls = data['imageUrls'];
 
     if (listUrls is List) {
@@ -129,7 +127,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       }
     }
 
-    // Format media
     final mediaList = data['media'];
 
     if (mediaList is List) {
@@ -301,7 +298,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                         },
                       ),
 
-                      // Tombol Follow / Following
                       if (currentUid != widget.uid)
                         Padding(
                           padding: const EdgeInsets.all(20),
@@ -344,7 +340,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                           ),
                         ),
 
-                      // Daftar postingan
                       if (postsSnapshot.connectionState ==
                               ConnectionState.waiting &&
                           !postsSnapshot.hasData)
@@ -363,9 +358,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
                           final imageUrls = _extractPostImageUrls(postData);
 
-                          // Tetap menghitung semua postingan,
-                          // tetapi kartu ini hanya menampilkan postingan
-                          // yang memiliki gambar.
                           if (imageUrls.isEmpty) {
                             return const SizedBox.shrink();
                           }

@@ -39,28 +39,27 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     super.initState();
     final chat = widget.chat;
 
-    _messagesSub = _service.watchMessages(chat.id).listen(
-      (messages) {
-        if (!mounted) return;
-        setState(() {
-          _messages = messages;
-          _loadError = null;
-        });
-        _markReadIfNeeded(messages);
-      },
-      onError: (Object error) {
-        if (mounted) setState(() => _loadError = error);
-      },
-    );
+    _messagesSub = _service
+        .watchMessages(chat.id)
+        .listen(
+          (messages) {
+            if (!mounted) return;
+            setState(() {
+              _messages = messages;
+              _loadError = null;
+            });
+            _markReadIfNeeded(messages);
+          },
+          onError: (Object error) {
+            if (mounted) setState(() => _loadError = error);
+          },
+        );
 
     final otherId = chat.otherUserId;
     if (otherId != null) {
-      _readSub = _service.watchOtherReadAt(chat.id, otherId).listen(
-        (readAt) {
-          if (mounted) setState(() => _otherReadAt = readAt);
-        },
-        onError: (Object _) {},
-      );
+      _readSub = _service.watchOtherReadAt(chat.id, otherId).listen((readAt) {
+        if (mounted) setState(() => _otherReadAt = readAt);
+      }, onError: (Object _) {});
     }
 
     _markRead();
@@ -155,9 +154,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Theme.of(sheetContext)
-                    .colorScheme
-                    .onSurface
+                color: Theme.of(sheetContext).colorScheme.onSurface
                     .withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(2),
               ),
@@ -244,31 +241,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         actions: [
           IconButton(
             tooltip: 'Call',
-            onPressed: () {
-            },
+            onPressed: () {},
             icon: Icon(Icons.call_rounded, color: cs.primary),
           ),
           IconButton(
             tooltip: 'Video call',
-            onPressed: () {
-            },
+            onPressed: () {},
             icon: Icon(Icons.videocam_rounded, color: cs.primary),
           ),
         ],
-        // actions: [
-        //   IconButton(
-        //     tooltip: 'Call',
-        //     onPressed: () {
-        //     },
-        //     icon: Icon(Icons.call_rounded, color: cs.primary),
-        //   ),
-        //   IconButton(
-        //     tooltip: 'Video call',
-        //     onPressed: () {
-        //     },
-        //     icon: Icon(Icons.videocam_rounded, color: cs.primary),
-        //   ),
-        // ],
       ),
       body: Column(
         children: [
@@ -294,9 +275,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
-              color: Theme.of(context).colorScheme.onSurface.withValues(
-                alpha: 0.6,
-              ),
+              color: Theme.of(context).colorScheme.onSurface
+                  .withValues(alpha: 0.6),
             ),
           ),
         ),
@@ -318,7 +298,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           'Say hi to ${widget.chat.name} 👋',
           style: TextStyle(
             fontSize: 15,
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+            color: Theme.of(context).colorScheme.onSurface
+                .withValues(alpha: 0.6),
           ),
         ),
       );
@@ -340,12 +321,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
         final m = row.message!;
         return Padding(
-          padding: EdgeInsets.fromLTRB(
-            10,
-            row.isFirstInGroup ? 8 : 1.5,
-            10,
-            0,
-          ),
+          padding: EdgeInsets.fromLTRB(10, row.isFirstInGroup ? 8 : 1.5, 10, 0),
           child: ChatBubble(
             message: m,
             isFirstInGroup: row.isFirstInGroup,
@@ -360,9 +336,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     url: widget.chat.isGroup ? null : widget.chat.avatarUrl,
                     size: 28,
                   ),
-            onTap: () => setState(
-              () => _selectedId = _selectedId == m.id ? null : m.id,
-            ),
+            onTap: () =>
+                setState(() => _selectedId = _selectedId == m.id ? null : m.id),
             onLongPress: () => _openMessageSheet(m),
           ),
         );
@@ -485,9 +460,9 @@ class _Row {
   final bool isLastInGroup;
 
   _Row.date(this.date)
-      : message = null,
-        isFirstInGroup = true,
-        isLastInGroup = true;
+    : message = null,
+      isFirstInGroup = true,
+      isLastInGroup = true;
 
   _Row.message(
     this.message, {
@@ -510,7 +485,8 @@ class _DateSeparator extends StatelessWidget {
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+            color: Theme.of(context).colorScheme.onSurface
+                .withValues(alpha: 0.5),
           ),
         ),
       ),
@@ -528,8 +504,18 @@ class _DateSeparator extends StatelessWidget {
 
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final base = '${weekdays[d.weekday - 1]}, ${d.day} ${months[d.month - 1]}';
     return d.year == now.year ? base : '$base ${d.year}';
