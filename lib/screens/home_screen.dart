@@ -20,6 +20,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final String _currentUserId = 'user_001';
   final String _currentUserName = 'Azzarqy';
 
+
   void _addPost(String content) {
     final newPost = PostModel(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
