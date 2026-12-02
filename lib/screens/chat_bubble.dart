@@ -1,11 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../components/bubble.dart';
 import '../models/chat_model.dart';
 import '../models/bubble_model.dart';
+import '../services/chat_service.dart';
 import '../utils/app_colors.dart';
-import '../utils/bubble_utils.dart';
 
 class ChatRoomScreen extends StatefulWidget {
   final ChatModel chat;
@@ -17,26 +19,96 @@ class ChatRoomScreen extends StatefulWidget {
 }
 
 class _ChatRoomScreenState extends State<ChatRoomScreen> {
-  late final ValueNotifier<List<MessageModel>> _conversation;
+  final ChatService _service = ChatService.instance;
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
 
+  StreamSubscription<List<MessageModel>>? _messagesSub;
+  StreamSubscription<DateTime?>? _readSub;
+
+  List<MessageModel>? _messages;
+  Object? _loadError;
+  DateTime? _otherReadAt;
+  String? _lastMarkedId;
+  bool _firstLoadDone = false;
+
   String? _selectedId;
-  bool _theirTyping = false;
 
   @override
   void initState() {
     super.initState();
-    _conversation = conversationOf(widget.chat);
-    activeChatId = widget.chat.id;
+    final chat = widget.chat;
+
+    _messagesSub = _service.watchMessages(chat.id).listen(
+      (messages) {
+        if (!mounted) return;
+        setState(() {
+          _messages = messages;
+          _loadError = null;
+        });
+        _markReadIfNeeded(messages);
+      },
+      onError: (Object error) {
+        if (mounted) setState(() => _loadError = error);
+      },
+    );
+
+    final otherId = chat.otherUserId;
+    if (otherId != null) {
+      _readSub = _service.watchOtherReadAt(chat.id, otherId).listen(
+        (readAt) {
+          if (mounted) setState(() => _otherReadAt = readAt);
+        },
+        onError: (Object _) {},
+      );
+    }
+
+    _markRead();
   }
 
   @override
   void dispose() {
-    if (activeChatId == widget.chat.id) activeChatId = null;
+    _messagesSub?.cancel();
+    _readSub?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _markRead() {
+    _service.markRead(widget.chat.id).catchError((Object _) {});
+  }
+
+  void _markReadIfNeeded(List<MessageModel> messages) {
+    String? newestIncomingId;
+    for (final m in messages.reversed) {
+      if (!m.isMine) {
+        newestIncomingId = m.id;
+        break;
+      }
+    }
+
+    final isFirstLoad = !_firstLoadDone;
+    _firstLoadDone = true;
+
+    if (newestIncomingId == null || newestIncomingId == _lastMarkedId) return;
+    _lastMarkedId = newestIncomingId;
+    if (!isFirstLoad) _markRead();
+  }
+
+  List<MessageModel> _withReadReceipts(List<MessageModel> messages) {
+    final readAt = _otherReadAt;
+    if (readAt == null) return messages;
+
+    return [
+      for (final m in messages)
+        if (m.isMine &&
+            m.status == MessageStatus.sent &&
+            !m.sentAt.isAfter(readAt))
+          m.copyWith(status: MessageStatus.read)
+        else
+          m,
+    ];
   }
 
   void _send() {
@@ -46,13 +118,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     _input.clear();
     setState(() => _selectedId = null);
 
-    sendMessage(
-      widget.chat,
-      text,
-      onTyping: (typing) {
-        if (mounted) setState(() => _theirTyping = typing);
-      },
-    );
+    _service.sendMessage(widget.chat, text).catchError((Object error) {
+      if (!mounted) return;
+      if (_input.text.isEmpty) _input.text = text;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text("Couldn't send the message: $error")),
+        );
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
@@ -116,6 +190,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final chat = widget.chat;
+    final subtitle = _subtitle(chat);
 
     return Scaffold(
       backgroundColor: theme.cardColor,
@@ -151,17 +226,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                       color: cs.onSurface,
                     ),
                   ),
-                  Text(
-                    _subtitle(chat),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: _theirTyping
-                          ? cs.primary
-                          : cs.onSurface.withValues(alpha: 0.6),
+                  if (subtitle != null)
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: cs.onSurface.withValues(alpha: 0.6),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -184,22 +258,43 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       ),
       body: Column(
         children: [
-          Expanded(
-            child: ValueListenableBuilder<List<MessageModel>>(
-              valueListenable: _conversation,
-              builder: (context, messages, _) => _buildMessages(messages),
-            ),
-          ),
+          Expanded(child: _buildBody()),
           _buildInputBar(),
         ],
       ),
     );
   }
 
-  String _subtitle(ChatModel chat) {
-    if (_theirTyping) return 'typing…';
+  String? _subtitle(ChatModel chat) {
     if (chat.isGroup) return 'Group chat';
-    return chat.isOnline ? 'Active now' : 'Offline';
+    return chat.isOnline ? 'Active now' : null;
+  }
+
+  Widget _buildBody() {
+    if (_loadError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Text(
+            "Couldn't load the messages.\n$_loadError",
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              color: Theme.of(context).colorScheme.onSurface.withValues(
+                alpha: 0.6,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final messages = _messages;
+    if (messages == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return _buildMessages(_withReadReceipts(messages));
   }
 
   Widget _buildMessages(List<MessageModel> messages) {

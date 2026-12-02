@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:facebook/models/notification_model.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -8,6 +9,8 @@ import '../models/post_model.dart';
 import '../widgets/posts/comment_section.dart';
 import '../widgets/posts/reaction_button.dart';
 import 'post_header.dart';
+import '../services/notification_service.dart';
+import '../models/notification_model.dart';
 
 class PostCard extends StatefulWidget {
   final PostModel post;

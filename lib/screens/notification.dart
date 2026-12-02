@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../components/notification.dart';
 import '../models/notification_model.dart';
+import '../services/notification_service.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -10,36 +11,54 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  late List<NotificationModel> _items;
+  final NotificationService _service = NotificationService();
+  late Stream<List<NotificationModel>> _stream;
   bool _unreadOnly = false;
+
+  final Set<String> _removedIds = {};
 
   @override
   void initState() {
     super.initState();
-    _items = _sampleData();
+    _stream = _service.watchNotifications();
   }
 
-  Future<void> _loadNotifications() async {
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() => _items = _sampleData());
+  Future<void> _guard(
+    Future<void> Function() action, {
+    VoidCallback? onError,
+  }) async {
+    try {
+      await action();
+    } catch (error) {
+      if (!mounted) return;
+      onError?.call();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Something went wrong: $error')));
+    }
   }
 
-  void _update(String id, NotificationModel Function(NotificationModel) fn) {
-    setState(() {
-      final i = _items.indexWhere((n) => n.id == id);
-      if (i != -1) _items[i] = fn(_items[i]);
-    });
+  Future<void> _refresh() async {
+    try {
+      await _service.refresh();
+    } catch (_) {
+      // Offline or a hiccup: the live listener keeps what it already has.
+    }
   }
 
-  void _markAllRead() {
-    setState(() {
-      _items = _items.map((n) => n.copyWith(isRead: true)).toList();
-    });
+  void _markAllRead(List<NotificationModel> items) {
+    final unreadIds = items.where((n) => !n.isRead).map((n) => n.id).toList();
+    if (unreadIds.isEmpty) return;
+    _guard(() => _service.markAllRead(unreadIds));
   }
 
   void _remove(NotificationModel n) {
-    setState(() => _items.removeWhere((item) => item.id == n.id));
+    setState(() => _removedIds.add(n.id));
+    _guard(
+      () => _service.delete(n.id),
+      onError: () => setState(() => _removedIds.remove(n.id)),
+    );
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -48,10 +67,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           duration: const Duration(seconds: 3),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () => setState(() {
-              _items.add(n);
-              _items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-            }),
+            onPressed: () {
+              _guard(() => _service.restore(n));
+              if (mounted) setState(() => _removedIds.remove(n.id));
+            },
           ),
         ),
       );
@@ -87,7 +106,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               title: Text(n.isRead ? 'Mark as unread' : 'Mark as read'),
               onTap: () {
                 Navigator.pop(sheetContext);
-                _update(n.id, (x) => x.copyWith(isRead: !x.isRead));
+                _guard(() => _service.setRead(n.id, !n.isRead));
               },
             ),
             ListTile(
@@ -105,101 +124,123 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   void _onTapNotification(NotificationModel n) {
-    _update(n.id, (x) => x.copyWith(isRead: true));
+    if (n.isRead) return;
+    _guard(() => _service.setRead(n.id, true));
   }
 
   @override
   Widget build(BuildContext context) {
-    final visible = _unreadOnly
-        ? _items.where((n) => !n.isRead).toList()
-        : List<NotificationModel>.of(_items);
+    return StreamBuilder<List<NotificationModel>>(
+      stream: _stream,
+      builder: (context, snapshot) {
+        final items = (snapshot.data ?? const <NotificationModel>[])
+            .where((n) => !_removedIds.contains(n.id))
+            .where((n) => shouldEmitNotification(n.type))
+            .toList();
 
-    final fresh = visible.where((n) => !n.isRead).toList();
-    final earlier = visible.where((n) => n.isRead).toList();
-    final hasUnread = _items.any((n) => !n.isRead);
+        final visible = _unreadOnly
+            ? items.where((n) => !n.isRead).toList()
+            : items;
 
-    final rows = <Object>[
-      if (fresh.isNotEmpty) ...['New', ...fresh],
-      if (earlier.isNotEmpty) ...['Earlier', ...earlier],
-    ];
+        final fresh = visible.where((n) => !n.isRead).toList();
+        final earlier = visible.where((n) => n.isRead).toList();
+        final hasUnread = items.any((n) => !n.isRead);
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        title: const Text(
-          'Notifications',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
+        final rows = <Object>[
+          if (fresh.isNotEmpty) ...['New', ...fresh],
+          if (earlier.isNotEmpty) ...['Earlier', ...earlier],
+        ];
+
+        return Scaffold(
+          backgroundColor: Colors.white,
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            title: const Text(
+              'Notifications',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Colors.black,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: hasUnread ? () => _markAllRead(items) : null,
+                child: const Text('Mark all read'),
+              ),
+              const SizedBox(width: 4),
+            ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: hasUnread ? _markAllRead : null,
-            child: const Text('Mark all read'),
+          body: Column(
+            children: [
+              _buildFilterChips(),
+              Expanded(child: _buildBody(snapshot, rows)),
+            ],
           ),
-          const SizedBox(width: 4),
-        ],
-      ),
-      body: Column(
-        children: [
-          _buildFilterChips(),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _loadNotifications,
-              child: rows.isEmpty
-                  ? _buildEmptyState()
-                  : ListView.builder(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      itemCount: rows.length,
-                      itemBuilder: (context, i) {
-                        final row = rows[i];
-                        if (row is String) return _SectionHeader(title: row);
+        );
+      },
+    );
+  }
 
-                        final n = row as NotificationModel;
-                        return Dismissible(
-                          key: ValueKey(n.id),
-                          direction: DismissDirection.endToStart,
-                          onDismissed: (_) => _remove(n),
-                          background: Container(
-                            color: const Color(0xFFE41E3F),
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.only(right: 20),
-                            child: const Icon(
-                              Icons.delete_outline_rounded,
-                              color: Colors.white,
-                            ),
-                          ),
-                          child: NotificationTile(
-                            notification: n,
-                            onTap: () => _onTapNotification(n),
-                            onMore: () => _openMoreSheet(n),
-                            onAccept: () => _update(
-                              n.id,
-                              (x) => x.copyWith(
-                                isRead: true,
-                                requestStatus: FriendRequestStatus.accepted,
-                              ),
-                            ),
-                            onDecline: () => _update(
-                              n.id,
-                              (x) => x.copyWith(
-                                isRead: true,
-                                requestStatus: FriendRequestStatus.declined,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+  Widget _buildBody(
+    AsyncSnapshot<List<NotificationModel>> snapshot,
+    List<Object> rows,
+  ) {
+    if (snapshot.hasError) return _buildErrorState(snapshot.error);
+
+    if (!snapshot.hasData) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: rows.isEmpty ? _buildEmptyState() : _buildList(rows),
+    );
+  }
+
+  Widget _buildList(List<Object> rows) {
+    return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      itemCount: rows.length,
+      itemBuilder: (context, i) {
+        final row = rows[i];
+        if (row is String) return _SectionHeader(title: row);
+
+        final n = row as NotificationModel;
+        return Dismissible(
+          key: ValueKey(n.id),
+          direction: DismissDirection.endToStart,
+          onDismissed: (_) => _remove(n),
+          background: Container(
+            color: const Color(0xFFE41E3F),
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 20),
+            child: const Icon(
+              Icons.delete_outline_rounded,
+              color: Colors.white,
             ),
           ),
-        ],
-      ),
+          child: NotificationTile(
+            notification: n,
+            onTap: () => _onTapNotification(n),
+            onMore: () => _openMoreSheet(n),
+            onAccept: () => _guard(
+              () => _service.setRequestStatus(
+                n.id,
+                FriendRequestStatus.accepted,
+              ),
+            ),
+            onDecline: () => _guard(
+              () => _service.setRequestStatus(
+                n.id,
+                FriendRequestStatus.declined,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -269,59 +310,45 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  List<NotificationModel> _sampleData() {
-    final now = DateTime.now();
-    return [
-      NotificationModel(
-        id: 'n1',
-        type: NotificationType.friendRequest,
-        actorName: 'Felisia',
-        createdAt: now.subtract(const Duration(minutes: 4)),
+  Widget _buildErrorState(Object? error) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 56,
+              color: Colors.black26,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              "Couldn't load notifications",
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: Colors.black54,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '$error',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12.5, color: Colors.black45),
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () =>
+                  setState(() => _stream = _service.watchNotifications()),
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
       ),
-      NotificationModel(
-        id: 'n2',
-        type: NotificationType.comment,
-        actorName: 'Yael',
-        preview: 'This looks amazing, where was it taken?',
-        createdAt: now.subtract(const Duration(minutes: 25)),
-      ),
-      NotificationModel(
-        id: 'n3',
-        type: NotificationType.like,
-        actorName: 'William',
-        createdAt: now.subtract(const Duration(hours: 2)),
-      ),
-      NotificationModel(
-        id: 'n4',
-        type: NotificationType.mention,
-        actorName: 'Azzarqy',
-        preview: '@you check this out!',
-        createdAt: now.subtract(const Duration(hours: 5)),
-        isRead: true,
-      ),
-      NotificationModel(
-        id: 'n5',
-        type: NotificationType.follow,
-        actorName: 'Budi',
-        createdAt: now.subtract(const Duration(days: 1)),
-        isRead: true,
-      ),
-      NotificationModel(
-        id: 'n6',
-        type: NotificationType.share,
-        actorName: 'Sinta',
-        createdAt: now.subtract(const Duration(days: 2)),
-        isRead: true,
-      ),
-      NotificationModel(
-        id: 'n7',
-        type: NotificationType.system,
-        actorName: 'Untalk',
-        preview: 'We noticed a new login to your account.',
-        createdAt: now.subtract(const Duration(days: 9)),
-        isRead: true,
-      ),
-    ];
+    );
   }
 }
 

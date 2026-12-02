@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:facebook/screens/notification.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -11,6 +13,7 @@ import '../services/supabase_storage_service.dart';
 import '../widgets/posts/create_post_box.dart';
 import 'create_post_screen.dart';
 import './chat_list.dart';
+import '../services/notification_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -28,6 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final MediaFirestoreService _mediaService = MediaFirestoreService();
   final SupabaseStorageService _storageService =
       SupabaseStorageService();
+  final NotificationService _notificationService = NotificationService();
 
   bool _isLoadingPosts = true;
 
@@ -395,6 +399,8 @@ class _HomeScreenState extends State<HomeScreen> {
       await _userLikedPosts.doc(post.id).delete();
       await _userSavedPosts.doc(post.id).delete();
 
+      unawaited(_notificationService.deleteForPost(post.id));
+
       if (mounted) {
         setState(() {
           _posts.removeWhere((item) => item.id == post.id);
@@ -466,6 +472,15 @@ class _HomeScreenState extends State<HomeScreen> {
             return true;
           }
         },
+      );
+
+      unawaited(
+        _notificationService.syncLike(
+          postId: post.id,
+          postOwnerId: post.userId,
+          isLiked: isLikedNow,
+          actorName: _currentUserName,
+        ),
       );
 
       if (!mounted) return;

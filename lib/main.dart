@@ -17,6 +17,7 @@ import 'screens/profile.dart';
 import 'screens/reels_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/chat_service.dart';
 import 'utils/chat_utils.dart';
 import 'utils/theme_controller.dart';
 import 'utils/settings_util.dart';
@@ -42,6 +43,8 @@ Future<void> main() async {
   }
 
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+
+  ChatService.instance.start();
 
   runApp(const DemoApp());
 }
@@ -135,7 +138,6 @@ class _MainShellState extends State<MainShell> {
             context,
             MaterialPageRoute(builder: (_) => const ChatListScreen()),
           ),
-          onLongPress: simulateIncomingMessage,
         ),
       ),
     );

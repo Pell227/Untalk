@@ -18,18 +18,6 @@ String audienceLabel(Audience a) {
   }
 }
 
-String filterLabel(FilterLevel f) {
-  switch (f) {
-    case FilterLevel.off:
-      return tr('filter_off');
-    case FilterLevel.standard:
-      return tr('filter_standard');
-    case FilterLevel.strict:
-      return tr('filter_strict');
-  }
-}
-
-/// Language names are always shown in their own language.
 String languageLabel(AppLanguage l) {
   switch (l) {
     case AppLanguage.english:
@@ -49,8 +37,6 @@ String fontScaleLabel(double scale) {
   ];
   return tr(keys[nearestFontStep(scale)]);
 }
-
-// ---- Strings ----------------------------------------------------------------
 
 const Map<String, String> _en = {
   'settings': 'Settings',
