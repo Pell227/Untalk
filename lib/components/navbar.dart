@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/app_colors.dart';
 
 class NavItem {
   final IconData icon;
@@ -35,7 +36,7 @@ class AppBottomNavBar extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final activeColor = theme.colorScheme.primary;
+    final activeColor = AppColors.primary;
     final inactiveColor = isDark ? Colors.white60 : Colors.black54;
     final background = isDark ? const Color(0xFF242526) : Colors.white;
     final borderColor = isDark ? Colors.white12 : Colors.black12;
@@ -95,7 +96,6 @@ class _NavBarButton extends StatelessWidget {
     final displayIcon =
         overrideIcon ?? (isActive ? item.activeIcon : item.icon);
 
-    // Custom icon (e.g. the clapperboard) or a normal Material icon.
     final Widget icon = item.iconBuilder != null
         ? item.iconBuilder!(color, isActive)
         : SearchScanMotion(
@@ -124,9 +124,8 @@ class _NavBarButton extends StatelessWidget {
         onTap: onTap,
         radius: 32,
         child: Stack(
-          fit: StackFit.expand, // fill the full bar height
+          fit: StackFit.expand,
           children: [
-            // Active indicator line, right under the divider
             Align(
               alignment: Alignment.topCenter,
               child: AnimatedContainer(
@@ -134,15 +133,14 @@ class _NavBarButton extends StatelessWidget {
                 curve: Curves.easeOut,
                 height: 3,
                 width: isActive ? 36 : 0,
-                decoration: BoxDecoration(
-                  color: activeColor,
-                  borderRadius: const BorderRadius.vertical(
+                decoration: const BoxDecoration(
+                  gradient: AppColors.gradient,
+                  borderRadius: BorderRadius.vertical(
                     bottom: Radius.circular(3),
                   ),
                 ),
               ),
             ),
-            // Icon + badge, centered in the bar
             Center(
               child: Stack(
                 clipBehavior: Clip.none,
@@ -197,8 +195,6 @@ class _Badge extends StatelessWidget {
   }
 }
 
-/// Magnifying glass motion: original place -> point A (pause) ->
-/// point B (pause) -> back to the original place.
 class SearchScanMotion extends StatefulWidget {
   final bool enabled;
   final bool play;

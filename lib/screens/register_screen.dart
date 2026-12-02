@@ -404,7 +404,6 @@ class _RegisterScreenState extends State<RegisterScreen>
 
             const SizedBox(height: 14),
 
-            // Tombol Pill Gradasi Daftar
             Container(
               height: 48,
               decoration: BoxDecoration(
