@@ -3,9 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'user_profile_screen.dart';
-
 import '../services/follow_service.dart';
-
 import '../models/user_model.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -25,8 +23,6 @@ class _SearchScreenState extends State<SearchScreen> {
 
   static const Color primaryColor = Color(0xFFAB1FCA);
   static const Color secondaryColor = Color(0xFFF87572);
-  static const Color backgroundColor = Color(0xFFFFF8FC);
-  static const Color secondaryText = Color(0xFF7A7D85);
 
   final String? _currentUid = FirebaseAuth.instance.currentUser?.uid;
 
@@ -95,7 +91,20 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isSearching = _searchQuery.isNotEmpty;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final backgroundColor = theme.scaffoldBackgroundColor;
+    final cardColor = theme.cardColor;
+    final textColor = theme.colorScheme.onSurface;
+
+    final secondaryText = isDark
+        ? Colors.grey.shade400
+        : const Color(0xFF7A7D85);
+
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : const Color(0xFFE9EBF0);
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -103,8 +112,15 @@ class _SearchScreenState extends State<SearchScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildHeader(),
-            _buildSearchBar(),
+            _buildHeader(textColor: textColor, secondaryText: secondaryText),
+
+            _buildSearchBar(
+              cardColor: cardColor,
+              textColor: textColor,
+              secondaryText: secondaryText,
+              borderColor: borderColor,
+            ),
+
             const SizedBox(height: 28),
 
             Padding(
@@ -123,20 +139,21 @@ class _SearchScreenState extends State<SearchScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            isSearching
+                            _searchQuery.isNotEmpty
                                 ? 'Search Results'
                                 : 'Suggested Accounts',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF202127),
+                              color: textColor,
                             ),
                           ),
                         ),
-                        if (!isSearching)
+
+                        if (_searchQuery.isEmpty)
                           Text(
                             '${filteredUsers.length} accounts',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: secondaryText,
                             ),
@@ -145,12 +162,12 @@ class _SearchScreenState extends State<SearchScreen> {
                     );
                   }
 
-                  return const Text(
+                  return Text(
                     'Suggested Accounts',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF202127),
+                      color: textColor,
                     ),
                   );
                 },
@@ -168,6 +185,9 @@ class _SearchScreenState extends State<SearchScreen> {
                       icon: Icons.error_outline_rounded,
                       title: 'Something went wrong',
                       message: 'Unable to load accounts. Please try again.',
+                      textColor: textColor,
+                      secondaryText: secondaryText,
+                      isDark: isDark,
                     );
                   }
 
@@ -185,7 +205,11 @@ class _SearchScreenState extends State<SearchScreen> {
                   final filteredUsers = _filterUsers(users);
 
                   if (filteredUsers.isEmpty) {
-                    return _buildEmptyState();
+                    return _buildEmptyState(
+                      textColor: textColor,
+                      secondaryText: secondaryText,
+                      isDark: isDark,
+                    );
                   }
 
                   return ListView.builder(
@@ -207,7 +231,14 @@ class _SearchScreenState extends State<SearchScreen> {
                             ),
                           );
                         },
-                        child: _buildUserTile(user),
+                        child: _buildUserTile(
+                          user,
+                          cardColor: cardColor,
+                          textColor: textColor,
+                          secondaryText: secondaryText,
+                          borderColor: borderColor,
+                          isDark: isDark,
+                        ),
                       );
                     },
                   );
@@ -220,39 +251,49 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader({
+    required Color textColor,
+    required Color secondaryText,
+  }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Discover',
             style: TextStyle(
               fontSize: 30,
               fontWeight: FontWeight.bold,
               letterSpacing: -0.8,
-              color: Color(0xFF202127),
+              color: textColor,
             ),
           ),
+
           const SizedBox(height: 5),
+
           Text(
             'Find people and connect with them.',
-            style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 14, color: secondaryText),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSearchBar() {
+  Widget _buildSearchBar({
+    required Color cardColor,
+    required Color textColor,
+    required Color secondaryText,
+    required Color borderColor,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardColor,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE9EBF0)),
+          border: Border.all(color: borderColor),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.035),
@@ -264,21 +305,26 @@ class _SearchScreenState extends State<SearchScreen> {
         child: TextField(
           controller: _searchController,
           textInputAction: TextInputAction.search,
+          style: TextStyle(color: textColor),
           decoration: InputDecoration(
             hintText: 'Search name or username...',
-            hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF9A9DA5)),
+            hintStyle: TextStyle(fontSize: 14, color: secondaryText),
+
             prefixIcon: const Icon(
               Icons.search_rounded,
               size: 23,
               color: primaryColor,
             ),
+
             suffixIcon: _searchQuery.isNotEmpty
                 ? IconButton(
                     onPressed: _searchController.clear,
-                    icon: const Icon(Icons.close_rounded, color: secondaryText),
+                    icon: Icon(Icons.close_rounded, color: secondaryText),
                   )
                 : null,
+
             border: InputBorder.none,
+
             contentPadding: const EdgeInsets.symmetric(
               vertical: 18,
               horizontal: 8,
@@ -289,16 +335,23 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildUserTile(UserModel user) {
+  Widget _buildUserTile(
+    UserModel user, {
+    required Color cardColor,
+    required Color textColor,
+    required Color secondaryText,
+    required Color borderColor,
+    required bool isDark,
+  }) {
     final photoUrl = user.photoUrl;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF0F1F5)),
+        border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.025),
@@ -307,6 +360,7 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ],
       ),
+
       child: Row(
         children: [
           Expanded(
@@ -326,7 +380,9 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                     child: CircleAvatar(
                       radius: 25,
-                      backgroundColor: const Color(0xFFF9E8FA),
+                      backgroundColor: isDark
+                          ? const Color(0xFF49334F)
+                          : const Color(0xFFF9E8FA),
                       backgroundImage: photoUrl != null && photoUrl.isNotEmpty
                           ? NetworkImage(photoUrl)
                           : null,
@@ -355,10 +411,10 @@ class _SearchScreenState extends State<SearchScreen> {
                           user.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF202127),
+                            color: textColor,
                           ),
                         ),
 
@@ -369,7 +425,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             user.altName!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: secondaryText,
                             ),
@@ -382,9 +438,9 @@ class _SearchScreenState extends State<SearchScreen> {
                             user.bio,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: Color(0xFF92959D),
+                              color: secondaryText,
                             ),
                           ),
                         ],
@@ -393,49 +449,6 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ],
               ),
-            ),
-          ),
-
-          const SizedBox(width: 13),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  user.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF202127),
-                  ),
-                ),
-
-                if (user.altName != null && user.altName!.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    user.altName!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: secondaryText),
-                  ),
-                ],
-
-                if (user.bio.isNotEmpty) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    user.bio,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF92959D),
-                    ),
-                  ),
-                ],
-              ],
             ),
           ),
 
@@ -461,20 +474,26 @@ class _SearchScreenState extends State<SearchScreen> {
                   height: 36,
                   child: ElevatedButton(
                     onPressed: () => _toggleFollow(user.uid),
+
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _followedUsers.contains(user.uid)
-                          ? Colors.white
+                          ? cardColor
                           : primaryColor,
+
                       foregroundColor: _followedUsers.contains(user.uid)
                           ? primaryColor
                           : Colors.white,
+
                       elevation: 0,
+
                       padding: const EdgeInsets.symmetric(horizontal: 8),
+
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(11),
-                        side: BorderSide(color: primaryColor, width: 1),
+                        side: const BorderSide(color: primaryColor, width: 1),
                       ),
                     ),
+
                     child: Text(
                       _followedUsers.contains(user.uid)
                           ? 'Following'
@@ -491,13 +510,20 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState({
+    required Color textColor,
+    required Color secondaryText,
+    required bool isDark,
+  }) {
     return _buildMessageState(
       icon: Icons.person_search_rounded,
       title: 'No accounts found',
       message:
           'We couldn\'t find anyone matching your search. '
           'Try another name or username.',
+      textColor: textColor,
+      secondaryText: secondaryText,
+      isDark: isDark,
     );
   }
 
@@ -505,6 +531,9 @@ class _SearchScreenState extends State<SearchScreen> {
     required IconData icon,
     required String title,
     required String message,
+    required Color textColor,
+    required Color secondaryText,
+    required bool isDark,
   }) {
     return Center(
       child: Padding(
@@ -515,30 +544,32 @@ class _SearchScreenState extends State<SearchScreen> {
             Container(
               width: 100,
               height: 100,
-              decoration: const BoxDecoration(
-                color: Color(0xFFF9E8FA),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF49334F)
+                    : const Color(0xFFF9E8FA),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, size: 48, color: primaryColor),
             ),
+
             const SizedBox(height: 22),
+
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF202127),
+                color: textColor,
               ),
             ),
+
             const SizedBox(height: 8),
+
             Text(
               message,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.5,
-                color: Colors.grey.shade600,
-              ),
+              style: TextStyle(fontSize: 13, height: 1.5, color: secondaryText),
             ),
           ],
         ),
