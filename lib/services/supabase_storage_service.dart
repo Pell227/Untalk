@@ -85,9 +85,63 @@ class SupabaseStorageService {
         .getPublicUrl(storagePath);
   }
 
+  Future<void> deleteMediaFromUrl(String publicUrl) async {
+    final url = Uri.tryParse(publicUrl);
+    final supabaseUrl = dotenv.env['SUPABASE_URL'];
+
+    if (url == null || supabaseUrl == null || supabaseUrl.isEmpty) {
+      throw Exception('URL media atau konfigurasi Supabase tidak valid.');
+    }
+
+    final baseUrl = Uri.tryParse(supabaseUrl);
+
+    if (baseUrl == null ||
+        url.scheme != baseUrl.scheme ||
+        url.host != baseUrl.host ||
+        url.port != baseUrl.port) {
+      throw Exception('URL media bukan berasal dari Supabase project ini.');
+    }
+
+    final segments = url.pathSegments;
+    final storageIndex = segments.indexOf('storage');
+
+    if (storageIndex < 0 ||
+        segments.length <= storageIndex + 5 ||
+        segments[storageIndex + 1] != 'v1' ||
+        segments[storageIndex + 2] != 'object' ||
+        segments[storageIndex + 3] != 'public') {
+      throw Exception('Format URL media Supabase tidak valid.');
+    }
+
+    final bucket = segments[storageIndex + 4];
+    final expectedBucket = _defaultBucket;
+
+    if (bucket != expectedBucket) {
+      throw Exception('Bucket media tidak sesuai.');
+    }
+
+    final storagePath = segments
+        .skip(storageIndex + 5)
+        .join('/');
+
+    if (storagePath.isEmpty) {
+      throw Exception('Lokasi file media tidak ditemukan.');
+    }
+
+    await _client.storage
+        .from(bucket)
+        .remove([storagePath]);
+  }
+
+  Future<void> deleteMultipleMedia(List<String> publicUrls) async {
+    for (final url in publicUrls) {
+      if (url.trim().isEmpty) continue;
+      await deleteMediaFromUrl(url);
+    }
+  }
+
   String _getContentType(String extension) {
     const mimeTypes = {
-      // Image
       'jpg': 'image/jpeg',
       'jpeg': 'image/jpeg',
       'png': 'image/png',
@@ -95,7 +149,6 @@ class SupabaseStorageService {
       'gif': 'image/gif',
       'heic': 'image/heic',
       'heif': 'image/heif',
-
       'mp4': 'video/mp4',
       'mov': 'video/quicktime',
       'm4v': 'video/x-m4v',

@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -13,15 +12,19 @@ import 'post_header.dart';
 class PostCard extends StatefulWidget {
   final PostModel post;
   final String currentUserName;
+  final bool isOwner;
   final VoidCallback onLike;
   final VoidCallback onSave;
+  final VoidCallback onDelete;
 
   const PostCard({
     super.key,
     required this.post,
     required this.currentUserName,
+    required this.isOwner,
     required this.onLike,
     required this.onSave,
+    required this.onDelete,
   });
 
   @override
@@ -150,6 +153,18 @@ class _PostCardState extends State<PostCard>
     }
   }
 
+  void _openComments() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CommentSection(
+          currentUserName: widget.currentUserName,
+          postId: post.id,
+        ),
+      ),
+    );
+  }
+
   Uint8List? _getImageBytes(String imageBase64) {
     try {
       return base64Decode(imageBase64);
@@ -193,9 +208,7 @@ class _PostCardState extends State<PostCard>
         imageUrl,
         fit: BoxFit.contain,
         loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) {
-            return child;
-          }
+          if (loadingProgress == null) return child;
 
           return Container(
             height: 300,
@@ -390,6 +403,8 @@ class _PostCardState extends State<PostCard>
             timeAgo: _timeAgo,
             initial: initial,
             profileImage: post.avatarUrl,
+            isOwner: widget.isOwner,
+            onDelete: widget.onDelete,
           ),
           if (hasMedia) _buildPostImages(),
           if (post.content.isNotEmpty)
@@ -401,31 +416,14 @@ class _PostCardState extends State<PostCard>
               ),
             ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Text(
-              '${post.likeCount} suka',
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: ReactionButton(
               isLiked: post.isLiked,
               isSaved: post.isSaved,
+              likeCount: post.likeCount,
               onLike: widget.onLike,
               onSave: widget.onSave,
-            ),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-            child: CommentSection(
-              currentUserName: widget.currentUserName,
-              postId: post.id,
+              onComment: _openComments,
             ),
           ),
         ],
@@ -466,15 +464,11 @@ class _PostVideoPlayerState extends State<_PostVideoPlayer> {
       await controller.initialize();
       await controller.setLooping(true);
 
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       setState(() {});
     } catch (_) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       setState(() {
         _hasError = true;
@@ -485,9 +479,7 @@ class _PostVideoPlayerState extends State<_PostVideoPlayer> {
   Future<void> _togglePlayback() async {
     final controller = _controller;
 
-    if (controller == null || !controller.value.isInitialized) {
-      return;
-    }
+    if (controller == null || !controller.value.isInitialized) return;
 
     if (controller.value.isPlaying) {
       await controller.pause();
