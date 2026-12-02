@@ -36,15 +36,15 @@ class _RegisterScreenState extends State<RegisterScreen>
     super.initState();
     _transitionController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1050),
+      duration: const Duration(milliseconds: 900),
     );
 
     _glideAnimation = CurvedAnimation(
       parent: _transitionController,
-      curve: Curves.easeInOutCubic,
+      curve: Curves.easeOutCubic,
     );
 
-    Future.delayed(const Duration(milliseconds: 200), () {
+    Future.delayed(const Duration(milliseconds: 180), () {
       if (mounted) {
         _transitionController.forward();
       }
@@ -127,8 +127,6 @@ class _RegisterScreenState extends State<RegisterScreen>
         await _authService.signInWithGoogle();
       } else if (provider == 'Facebook') {
         await _authService.signInWithFacebook();
-      } else if (provider == 'X') {
-        await _authService.signInWithX();
       }
 
       if (!mounted) return;
@@ -177,12 +175,12 @@ class _RegisterScreenState extends State<RegisterScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               icon,
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Text(
                 label,
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
+                  fontSize: 14,
                   color: Colors.black87,
                 ),
               ),
@@ -287,6 +285,264 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   @override
   Widget build(BuildContext context) {
+    final Widget formPanel = Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(24, 26, 24, 44),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.95),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(34),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFAB1FCA).withValues(alpha: 0.12),
+            blurRadius: 24,
+            offset: const Offset(0, -6),
+          ),
+        ],
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Buat Akun Baru',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: Colors.black,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Daftar untuk melihat foto dan video dari temanmu',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.grey.shade700,
+              ),
+            ),
+            const SizedBox(height: 22),
+
+            _buildLabeledInput(
+              label: 'Email',
+              hintText: 'email@domain.com',
+              controller: _emailController,
+              prefixIcon: Icons.mail_outline_rounded,
+              keyboardType: TextInputType.emailAddress,
+            ),
+            _buildLabeledInput(
+              label: 'Nama Lengkap',
+              hintText: 'Masukkan nama lengkap',
+              controller: _fullNameController,
+              prefixIcon: Icons.badge_outlined,
+            ),
+            _buildLabeledInput(
+              label: 'Nama Pengguna (Username)',
+              hintText: 'username',
+              controller: _usernameController,
+              prefixIcon: Icons.alternate_email_rounded,
+            ),
+            _buildLabeledInput(
+              label: 'Kata Sandi',
+              hintText: 'Minimal 6 karakter',
+              controller: _passwordController,
+              prefixIcon: Icons.lock_outline_rounded,
+              isPassword: true,
+            ),
+
+            BirthdayPicker(
+              onDateSelected: (date) {
+                setState(() {
+                  _selectedBirthday = date;
+                });
+              },
+            ),
+
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.red.shade400,
+                    width: 1.2,
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      color: Colors.red.shade700,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        _errorMessage!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.red.shade700,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 20),
+
+            Container(
+              height: 52,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFFAB1FCA),
+                    Color(0xFFF87572),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(30),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFAB1FCA).withValues(alpha: 0.3),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: ElevatedButton(
+                onPressed: _isLoading ? null : _handleRegister,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                ),
+                child: _isLoading
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        'Daftar',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            Row(
+              children: [
+                Expanded(
+                  child: Divider(color: Colors.grey.shade300),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'atau',
+                    style: TextStyle(
+                      color: Colors.grey.shade500,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Divider(color: Colors.grey.shade300),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+
+            Row(
+              children: [
+                _buildSocialPill(
+                  label: 'Google',
+                  icon: const Text(
+                    'G',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 18,
+                      color: Color(0xFFEA4335),
+                    ),
+                  ),
+                  onTap: () => _handleSocialRegister('Google'),
+                ),
+                const SizedBox(width: 12),
+                _buildSocialPill(
+                  label: 'Facebook',
+                  icon: const Icon(
+                    Icons.facebook,
+                    color: Color(0xFF1877F2),
+                    size: 21,
+                  ),
+                  onTap: () => _handleSocialRegister('Facebook'),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 20),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Sudah punya akun? ',
+                  style: TextStyle(
+                    color: Colors.grey.shade700,
+                    fontSize: 13.5,
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () {
+                    if (Navigator.canPop(context)) {
+                      Navigator.pop(context);
+                    } else {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const LoginScreen(playIntro: false),
+                        ),
+                      );
+                    }
+                  },
+                  child: const Text(
+                    'Masuk',
+                    style: TextStyle(
+                      color: Color(0xFFAB1FCA),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Stack(
@@ -296,28 +552,26 @@ class _RegisterScreenState extends State<RegisterScreen>
           ),
 
           SafeArea(
-            bottom: false,
-            child: AnimatedBuilder(
-              animation: _glideAnimation,
-              builder: (context, _) {
-                final t = _glideAnimation.value.clamp(0.0, 1.0);
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: AnimatedBuilder(
+                      animation: _glideAnimation,
+                      builder: (context, child) {
+                        final t = _glideAnimation.value.clamp(0.0, 1.0);
+                        final double logoToFormGap = 65.0 * (1.0 - t) + 14.0;
+                        final double logoSize = 52.0 - (4.0 * t);
 
-                final double logoToFormGap = 75.0 * (1.0 - t) + 16.0;
-                final double logoSize = 52.0 - (4.0 * t);
-
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: constraints.maxHeight,
-                        ),
-                        child: Column(
+                        return Column(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            SizedBox(height: 24.0 + (10.0 * t)),
+                            SizedBox(height: 20.0 + (10.0 * t)),
 
-                            // Logo Tulisan UNTALK yang meluncur turun menuju form
                             ShaderMask(
                               blendMode: BlendMode.srcIn,
                               shaderCallback: (bounds) => const LinearGradient(
@@ -348,303 +602,13 @@ class _RegisterScreenState extends State<RegisterScreen>
                             ),
 
                             SizedBox(height: logoToFormGap),
-
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.fromLTRB(24, 26, 24, 30),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.94),
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(34),
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFFAB1FCA)
-                                        .withValues(alpha: 0.12),
-                                    blurRadius: 24,
-                                    offset: const Offset(0, -6),
-                                  ),
-                                ],
-                              ),
-                              child: Form(
-                                key: _formKey,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    const Text(
-                                      'Buat Akun Baru',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 19,
-                                        fontWeight: FontWeight.w800,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      'Daftar untuk melihat foto dan video dari temanmu',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: Colors.grey.shade700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 22),
-
-                                    _buildLabeledInput(
-                                      label: 'Email',
-                                      hintText: 'email@domain.com',
-                                      controller: _emailController,
-                                      prefixIcon: Icons.mail_outline_rounded,
-                                      keyboardType: TextInputType.emailAddress,
-                                    ),
-                                    _buildLabeledInput(
-                                      label: 'Nama Lengkap',
-                                      hintText: 'Masukkan nama lengkap',
-                                      controller: _fullNameController,
-                                      prefixIcon: Icons.badge_outlined,
-                                    ),
-                                    _buildLabeledInput(
-                                      label: 'Nama Pengguna (Username)',
-                                      hintText: 'username',
-                                      controller: _usernameController,
-                                      prefixIcon: Icons.alternate_email_rounded,
-                                    ),
-                                    _buildLabeledInput(
-                                      label: 'Kata Sandi',
-                                      hintText: 'Minimal 6 karakter',
-                                      controller: _passwordController,
-                                      prefixIcon: Icons.lock_outline_rounded,
-                                      isPassword: true,
-                                    ),
-
-                                    BirthdayPicker(
-                                      onDateSelected: (date) {
-                                        setState(() {
-                                          _selectedBirthday = date;
-                                        });
-                                      },
-                                    ),
-
-                                    if (_errorMessage != null) ...[
-                                      const SizedBox(height: 16),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                          vertical: 12,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.red.shade50,
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                          border: Border.all(
-                                            color: Colors.red.shade400,
-                                            width: 1.2,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Icon(
-                                              Icons.error_outline_rounded,
-                                              color: Colors.red.shade700,
-                                              size: 20,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Flexible(
-                                              child: Text(
-                                                _errorMessage!,
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                  color: Colors.red.shade700,
-                                                  fontSize: 13.5,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-
-                                    const SizedBox(height: 20),
-
-                                    Container(
-                                      height: 52,
-                                      decoration: BoxDecoration(
-                                        gradient: const LinearGradient(
-                                          colors: [
-                                            Color(0xFFAB1FCA),
-                                            Color(0xFFF87572),
-                                          ],
-                                        ),
-                                        borderRadius: BorderRadius.circular(30),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(0xFFAB1FCA)
-                                                .withValues(alpha: 0.3),
-                                            blurRadius: 12,
-                                            offset: const Offset(0, 5),
-                                          ),
-                                        ],
-                                      ),
-                                      child: ElevatedButton(
-                                        onPressed: _isLoading
-                                            ? null
-                                            : _handleRegister,
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.transparent,
-                                          shadowColor: Colors.transparent,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(30),
-                                          ),
-                                        ),
-                                        child: _isLoading
-                                            ? const SizedBox(
-                                                width: 22,
-                                                height: 22,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                  strokeWidth: 2.5,
-                                                  color: Colors.white,
-                                                ),
-                                              )
-                                            : const Text(
-                                                'Daftar',
-                                                style: TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 15.5,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                      ),
-                                    ),
-
-                                    const SizedBox(height: 20),
-
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Divider(
-                                            color: Colors.grey.shade300,
-                                          ),
-                                        ),
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                          ),
-                                          child: Text(
-                                            'atau',
-                                            style: TextStyle(
-                                              color: Colors.grey.shade500,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: Divider(
-                                            color: Colors.grey.shade300,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 18),
-
-                                    Row(
-                                      children: [
-                                        _buildSocialPill(
-                                          label: 'Google',
-                                          icon: const Text(
-                                            'G',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w900,
-                                              fontSize: 17,
-                                              color: Color(0xFFEA4335),
-                                            ),
-                                          ),
-                                          onTap: () =>
-                                              _handleSocialRegister('Google'),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        _buildSocialPill(
-                                          label: 'Facebook',
-                                          icon: const Icon(
-                                            Icons.facebook,
-                                            color: Color(0xFF1877F2),
-                                            size: 20,
-                                          ),
-                                          onTap: () =>
-                                              _handleSocialRegister('Facebook'),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        _buildSocialPill(
-                                          label: 'X',
-                                          icon: const Text(
-                                            '𝕏',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w900,
-                                              fontSize: 16,
-                                              color: Colors.black,
-                                            ),
-                                          ),
-                                          onTap: () =>
-                                              _handleSocialRegister('X'),
-                                        ),
-                                      ],
-                                    ),
-
-                                    const SizedBox(height: 24),
-
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          'Sudah punya akun? ',
-                                          style: TextStyle(
-                                            color: Colors.grey.shade700,
-                                            fontSize: 13.5,
-                                          ),
-                                        ),
-                                        GestureDetector(
-                                          onTap: () {
-                                            if (Navigator.canPop(context)) {
-                                              Navigator.pop(context);
-                                            } else {
-                                              Navigator.pushReplacement(
-                                                context,
-                                                MaterialPageRoute(
-                                                  builder: (_) =>
-                                                      const LoginScreen(
-                                                    playIntro: false,
-                                                  ),
-                                                ),
-                                              );
-                                            }
-                                          },
-                                          child: const Text(
-                                            'Masuk',
-                                            style: TextStyle(
-                                              color: Color(0xFFAB1FCA),
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 13.5,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                            child!,
                           ],
-                        ),
-                      ),
-                    );
-                  },
+                        );
+                      },
+                      child: formPanel,
+                    ),
+                  ),
                 );
               },
             ),

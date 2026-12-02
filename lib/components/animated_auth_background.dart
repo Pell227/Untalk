@@ -14,12 +14,13 @@ class _AnimatedAuthBackgroundState extends State<AnimatedAuthBackground>
   late final AnimationController _zoomController;
   Timer? _slideTimer;
   int _currentPage = 0;
+  bool _didPrecache = false;
 
   final List<String> _activityImages = const [
-    'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=900&q=80',
-    'https://images.unsplash.com/photo-1511632765486-a01980e01a18?w=900&q=80',
-    'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=900&q=80',
-    'https://images.unsplash.com/photo-1543269865-cbf427effbad?w=900&q=80',
+    'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=720&q=75',
+    'https://images.unsplash.com/photo-1511632765486-a01980e01a18?w=720&q=75',
+    'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=720&q=75',
+    'https://images.unsplash.com/photo-1543269865-cbf427effbad?w=720&q=75',
   ];
 
   @override
@@ -29,7 +30,7 @@ class _AnimatedAuthBackgroundState extends State<AnimatedAuthBackground>
 
     _zoomController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 10),
+      duration: const Duration(seconds: 12),
     )..repeat(reverse: true);
 
     _slideTimer = Timer.periodic(const Duration(seconds: 4), (_) {
@@ -37,11 +38,22 @@ class _AnimatedAuthBackgroundState extends State<AnimatedAuthBackground>
         _currentPage++;
         _pageController.animateToPage(
           _currentPage,
-          duration: const Duration(milliseconds: 950),
+          duration: const Duration(milliseconds: 900),
           curve: Curves.easeInOutCubic,
         );
       }
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didPrecache) {
+      _didPrecache = true;
+      for (final url in _activityImages) {
+        precacheImage(NetworkImage(url), context);
+      }
+    }
   }
 
   @override
@@ -54,71 +66,76 @@ class _AnimatedAuthBackgroundState extends State<AnimatedAuthBackground>
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        AnimatedBuilder(
-          animation: _zoomController,
-          builder: (context, child) {
-            final double scale = 1.0 + (_zoomController.value * 0.06);
-            return Transform.scale(
-              scale: scale,
-              child: child,
-            );
-          },
-          child: PageView.builder(
-            controller: _pageController,
-            physics: const NeverScrollableScrollPhysics(),
-            itemBuilder: (context, index) {
-              final imageUrl =
-                  _activityImages[index % _activityImages.length];
-              return Image.network(
-                imageUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFFF3E5F8),
-                        Color(0xFFFDE8E8),
-                      ],
-                    ),
-                  ),
-                ),
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AnimatedBuilder(
+            animation: _zoomController,
+            builder: (context, child) {
+              final double scale = 1.0 + (_zoomController.value * 0.05);
+              return Transform.scale(
+                scale: scale,
+                filterQuality: FilterQuality.medium,
+                child: child,
               );
             },
-          ),
-        ),
-
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.white.withValues(alpha: 0.42),
-                Colors.white.withValues(alpha: 0.22),
-                Colors.black.withValues(alpha: 0.15),
-              ],
+            child: PageView.builder(
+              controller: _pageController,
+              physics: const NeverScrollableScrollPhysics(),
+              itemBuilder: (context, index) {
+                final imageUrl =
+                    _activityImages[index % _activityImages.length];
+                return Image.network(
+                  imageUrl,
+                  fit: BoxFit.cover,
+                  cacheWidth: 720,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, __, ___) => Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFFF3E5F8),
+                          Color(0xFFFDE8E8),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
-        ),
 
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                const Color(0xFFAB1FCA).withValues(alpha: 0.34),
-                const Color(0xFFF87572).withValues(alpha: 0.34),
-              ],
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x6BFFFFFF),
+                  Color(0x38FFFFFF),
+                  Color(0x26000000),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  const Color(0xFFAB1FCA).withValues(alpha: 0.34),
+                  const Color(0xFFF87572).withValues(alpha: 0.34),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
