@@ -6,12 +6,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'firebase_options.dart';
 
 // Components
+import 'components/chat_bird.dart';
+import 'components/clapperboard.dart';
 import 'components/navbar.dart';
 import 'components/navbar_anim.dart';
-import 'components/clapperboard.dart';
 import 'components/profileIcon.dart';
-import 'components/chat_bird.dart';
-import 'screens/friend_screen.dart';
 
 // Screens
 import 'screens/splash_screen.dart';
@@ -27,13 +26,17 @@ import 'models/chat_model.dart';
 import 'utils/chat_utils.dart';
 import 'utils/theme_controller.dart';
 
+// ==========================================
+// INITIALIZATION
+// ==========================================
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Load environment variables
   await dotenv.load(fileName: '.env');
 
-  // Initialize Firebase
+  // Initialize Firebase (ONLY ONCE)
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   // Get Supabase configuration
@@ -50,7 +53,7 @@ Future<void> main() async {
     );
   }
 
-  // Initialize Supabase
+  // Initialize Supabase (ONLY ONCE)
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
 
   // Run application
@@ -73,6 +76,7 @@ class DemoApp extends StatelessWidget {
           title: 'UNTALK',
           debugShowCheckedModeBanner: false,
           themeMode: mode,
+
           theme: ThemeData(
             colorSchemeSeed: const Color(0xFFAB1FCA),
             useMaterial3: true,
@@ -80,6 +84,7 @@ class DemoApp extends StatelessWidget {
             scaffoldBackgroundColor: const Color(0xFFD1E3E1),
             cardColor: Colors.white,
           ),
+
           darkTheme: ThemeData(
             colorSchemeSeed: const Color(0xFFAB1FCA),
             useMaterial3: true,
@@ -87,7 +92,9 @@ class DemoApp extends StatelessWidget {
             scaffoldBackgroundColor: const Color(0xFF121212),
             cardColor: const Color(0xFF1E1E1E),
           ),
+
           home: const SplashScreen(),
+
           routes: {'/home': (context) => const MainShell()},
         );
       },
@@ -113,12 +120,12 @@ class _MainShellState extends State<MainShell> {
   final int _notifications = 12;
 
   // Main navigation pages
-  late final List<Widget> _pages = [
-    const HomeScreen(),
-    const Center(child: Text('Friends')),
-    const SearchScreen(),
-    const ReelsScreen(),
-    const ProfileScreen(),
+  final List<Widget> _pages = const [
+    HomeScreen(),
+    FriendsScreen(),
+    SearchScreen(),
+    ReelsScreen(),
+    ProfileScreen(),
   ];
 
   // ==========================================

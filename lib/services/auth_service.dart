@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'user_service.dart';
 
@@ -8,12 +9,20 @@ typedef _Account = Map<String, String>;
 
 class AuthService {
   final _auth = FirebaseAuth.instance;
+  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
+  bool _isGoogleInitialized = false;
 
   static final List<_Account> _recentAccounts = [];
 
   Stream<User?> get authState => _auth.authStateChanges();
   User? get currentUser => _auth.currentUser;
   List<_Account> get recentAccounts => List.unmodifiable(_recentAccounts);
+
+  Future<void> _ensureGoogleInitialized() async {
+    if (_isGoogleInitialized) return;
+    await _googleSignIn.initialize();
+    _isGoogleInitialized = true;
+  }
 
   void saveCurrentAccountToHistory() {
     final user = _auth.currentUser;
@@ -74,9 +83,19 @@ class AuthService {
   }
 
   Future<UserCredential> signInWithGoogle() async {
-    final provider = GoogleAuthProvider()
-      ..setCustomParameters({'prompt': 'select_account'});
-    final cred = await _auth.signInWithProvider(provider);
+    await _ensureGoogleInitialized();
+
+    final googleUser = await _googleSignIn.authenticate();
+    final idToken = googleUser.authentication.idToken;
+    if (idToken == null) {
+      throw FirebaseAuthException(
+        code: 'google-missing-id-token',
+        message: 'Gagal mendapatkan token autentikasi Google.',
+      );
+    }
+
+    final credential = GoogleAuthProvider.credential(idToken: idToken);
+    final cred = await _auth.signInWithCredential(credential);
     await _onSignedIn();
     return cred;
   }
@@ -130,6 +149,9 @@ class AuthService {
   }
 
   Future<void> logout() async {
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {}
     try {
       await FacebookAuth.instance.logOut();
     } catch (_) {}
