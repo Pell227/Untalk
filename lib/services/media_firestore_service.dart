@@ -31,6 +31,35 @@ class MediaFirestoreService {
     return publicUrl;
   }
 
+  Future<List<String>> uploadPostImages({
+    required List<String> imagePaths,
+    required String authorId,
+  }) async {
+    final List<String> imageUrls = [];
+
+    for (int i = 0; i < imagePaths.length; i++) {
+      final imageFile = File(imagePaths[i]);
+
+      if (!await imageFile.exists()) {
+        throw Exception('Foto tidak ditemukan: ${imagePaths[i]}');
+      }
+
+      final publicUrl = await _storageService.uploadImage(
+        file: imageFile,
+        folder: 'posts/$authorId',
+      );
+
+      imageUrls.add(publicUrl);
+    }
+
+    return imageUrls;
+  }
+
+  // ==========================================
+  // MEMBUAT POSTINGAN DENGAN SATU FOTO
+  // (UNTUK KOMPATIBILITAS KODE LAMA)
+  // ==========================================
+
   Future<String> createPostImage({
     required File imageFile,
     required String authorId,
@@ -44,6 +73,7 @@ class MediaFirestoreService {
     await _firestore.collection('posts').add({
       'authorId': authorId,
       'imageUrl': publicUrl,
+      'imageUrls': [publicUrl],
       'caption': caption,
       'createdAt': FieldValue.serverTimestamp(),
     });

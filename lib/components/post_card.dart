@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -38,6 +37,12 @@ class _PostCardState extends State<PostCard>
   int _currentImageIndex = 0;
 
   PostModel get post => widget.post;
+
+  bool get _hasSupabaseImages => post.imageUrls.isNotEmpty;
+
+  int get _imageCount => _hasSupabaseImages
+      ? post.imageUrls.length
+      : post.imagesBase64.length;
 
   String get _timeAgo {
     final difference = DateTime.now().difference(post.createdAt);
@@ -125,7 +130,6 @@ class _PostCardState extends State<PostCard>
     super.dispose();
   }
 
-  // Double-tap foto untuk memberikan Like
   void _handleDoubleTap() {
     _heartController.forward(from: 0);
 
@@ -134,7 +138,6 @@ class _PostCardState extends State<PostCard>
     }
   }
 
-  // Mengubah Base64 menjadi bytes
   Uint8List? _getImageBytes(String imageBase64) {
     try {
       return base64Decode(imageBase64);
@@ -143,8 +146,80 @@ class _PostCardState extends State<PostCard>
     }
   }
 
-  // Menampilkan satu foto
-  Widget _buildSingleImage(String imageBase64) {
+  Widget _buildHeartAnimation() {
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _heartController,
+        builder: (context, child) {
+          return Opacity(
+            opacity: _heartOpacity.value,
+            child: Transform.scale(
+              scale: _heartScale.value,
+              child: const Icon(
+                Icons.favorite,
+                color: Colors.white,
+                size: 105,
+                shadows: [
+                  Shadow(
+                    color: Colors.black38,
+                    blurRadius: 12,
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildNetworkImage(String imageUrl) {
+    return GestureDetector(
+      onDoubleTap: _handleDoubleTap,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            height: 300,
+            child: Image.network(
+              imageUrl,
+              fit: BoxFit.contain,
+              loadingBuilder: (context, child, loadingProgress) {
+                if (loadingProgress == null) {
+                  return child;
+                }
+
+                return Container(
+                  height: 300,
+                  color: Colors.grey.shade100,
+                  alignment: Alignment.center,
+                  child: const CircularProgressIndicator(
+                    color: Color(0xFF1877F2),
+                  ),
+                );
+              },
+              errorBuilder: (context, error, stackTrace) {
+                return Container(
+                  height: 300,
+                  color: Colors.grey.shade200,
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.broken_image_outlined,
+                    size: 42,
+                    color: Colors.grey,
+                  ),
+                );
+              },
+            ),
+          ),
+          _buildHeartAnimation(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBase64Image(String imageBase64) {
     final imageBytes = _getImageBytes(imageBase64);
 
     if (imageBytes == null) {
@@ -182,42 +257,14 @@ class _PostCardState extends State<PostCard>
               },
             ),
           ),
-
-          // Animasi hati ketika foto di-double-tap
-          IgnorePointer(
-            child: AnimatedBuilder(
-              animation: _heartController,
-              builder: (context, child) {
-                return Opacity(
-                  opacity: _heartOpacity.value,
-                  child: Transform.scale(
-                    scale: _heartScale.value,
-                    child: const Icon(
-                      Icons.favorite,
-                      color: Colors.white,
-                      size: 105,
-                      shadows: [
-                        Shadow(
-                          color: Colors.black38,
-                          blurRadius: 12,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
+          _buildHeartAnimation(),
         ],
       ),
     );
   }
 
-  // Carousel untuk beberapa foto
   Widget _buildPostImages() {
-    final images = post.imagesBase64;
-
-    if (images.isEmpty) {
+    if (_imageCount == 0) {
       return const SizedBox.shrink();
     }
 
@@ -229,20 +276,27 @@ class _PostCardState extends State<PostCard>
               height: 300,
               child: PageView.builder(
                 controller: _pageController,
-                itemCount: images.length,
+                itemCount: _imageCount,
                 onPageChanged: (index) {
                   setState(() {
                     _currentImageIndex = index;
                   });
                 },
                 itemBuilder: (context, index) {
-                  return _buildSingleImage(images[index]);
+                  if (_hasSupabaseImages) {
+                    return _buildNetworkImage(
+                      post.imageUrls[index],
+                    );
+                  }
+
+                  return _buildBase64Image(
+                    post.imagesBase64[index],
+                  );
                 },
               ),
             ),
 
-            // Nomor foto
-            if (images.length > 1)
+            if (_imageCount > 1)
               Positioned(
                 top: 12,
                 right: 12,
@@ -256,7 +310,7 @@ class _PostCardState extends State<PostCard>
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    '${_currentImageIndex + 1}/${images.length}',
+                    '${_currentImageIndex + 1}/$_imageCount',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -268,14 +322,13 @@ class _PostCardState extends State<PostCard>
           ],
         ),
 
-        // Indikator titik carousel
-        if (images.length > 1)
+        if (_imageCount > 1)
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(
-                images.length,
+                _imageCount,
                 (index) {
                   final isActive = index == _currentImageIndex;
 
@@ -305,7 +358,7 @@ class _PostCardState extends State<PostCard>
         ? 'U'
         : post.userName[0].toUpperCase();
 
-    final hasImage = post.imagesBase64.isNotEmpty;
+    final hasImage = _imageCount > 0;
 
     return Container(
       color: Colors.white,
@@ -320,10 +373,8 @@ class _PostCardState extends State<PostCard>
             profileImage: post.avatarUrl,
           ),
 
-          // Foto postingan
           if (hasImage) _buildPostImages(),
 
-          // Caption
           if (post.content.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -338,7 +389,6 @@ class _PostCardState extends State<PostCard>
               ),
             ),
 
-          // Jumlah Like
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: 14,
@@ -354,7 +404,6 @@ class _PostCardState extends State<PostCard>
 
           const SizedBox(height: 4),
 
-          // Tombol Like dan Save
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: 8,
@@ -369,7 +418,6 @@ class _PostCardState extends State<PostCard>
 
           const Divider(height: 1),
 
-          // Bagian komentar
           Padding(
             padding: const EdgeInsets.fromLTRB(
               14,
