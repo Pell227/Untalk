@@ -98,14 +98,6 @@ class _MainShellState extends State<MainShell> {
   final int _friendRequests = 3;
   final int _notifications = 12;
 
-  final List<Widget> _pages = const [
-    HomeScreen(),
-    FriendsScreen(),
-    SearchScreen(),
-    ReelsScreen(),
-    ProfileScreen(),
-  ];
-
   Widget _buildBird(int itemCount) {
     const scale = 0.9;
 
@@ -180,6 +172,16 @@ class _MainShellState extends State<MainShell> {
         children: [
           IndexedStack(index: _index, children: _pages),
 
+          IndexedStack(
+            index: _index,
+            children: [
+              const HomeScreen(),
+              const FriendsScreen(),
+              const SearchScreen(),
+              ReelsScreen(isActive: _index == 3),
+              const ProfileScreen(),
+            ],
+          ),
           _buildBird(items.length),
         ],
       ),
