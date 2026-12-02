@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'supabase_storage_service.dart';
+
+typedef _Media = Map<String, String>;
 
 class MediaFirestoreService {
   final SupabaseStorageService _storageService;
@@ -11,8 +14,8 @@ class MediaFirestoreService {
   MediaFirestoreService({
     SupabaseStorageService? storageService,
     FirebaseFirestore? firestore,
-  })  : _storageService = storageService ?? SupabaseStorageService(),
-        _firestore = firestore ?? FirebaseFirestore.instance;
+  }) : _storageService = storageService ?? SupabaseStorageService(),
+       _firestore = firestore ?? FirebaseFirestore.instance;
 
   Future<String> updateUserPhotoUrl({
     required File imageFile,
@@ -31,11 +34,28 @@ class MediaFirestoreService {
     return publicUrl;
   }
 
-  Future<List<Map<String, String>>> uploadPostMedia({
+  Future<String> updateUserCoverUrl({
+    required File imageFile,
+    required String uid,
+  }) async {
+    final publicUrl = await _storageService.uploadImage(
+      file: imageFile,
+      folder: 'covers/$uid',
+    );
+
+    await _firestore.collection('users').doc(uid).set({
+      'coverUrl': publicUrl,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    return publicUrl;
+  }
+
+  Future<List<_Media>> uploadPostMedia({
     required List<String> mediaPaths,
     required String authorId,
   }) async {
-    final List<Map<String, String>> uploadedMedia = [];
+    final List<_Media> uploadedMedia = [];
 
     for (final mediaPath in mediaPaths) {
       final file = File(mediaPath);

@@ -15,6 +15,7 @@ import '../services/user_service.dart';
 import '../utils/share_helper.dart';
 import '../utils/theme_controller.dart';
 import 'edit_profile.dart';
+import 'follow_list_screen.dart';
 
 typedef _Json = Map<String, dynamic>;
 
@@ -27,6 +28,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   static const String _defaultCover = 'https://www.ledr.com/colours/white.htm';
+
   static const String _defaultAvatar =
       'https://i.pinimg.com/1200x/2c/47/d5/2c47d5dd5b532f83bb55c4cd6f5bd1ef.jpg';
 
@@ -42,8 +44,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _ensureStreams(String uid) {
     if (_streamUid == uid) return;
+
     _streamUid = uid;
     _profileStream = _userService.watchUser(uid);
+
     _postsStream = FirebaseFirestore.instance
         .collection('posts')
         .where('authorId', isEqualTo: uid)
@@ -57,24 +61,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
       source: ImageSource.gallery,
       imageQuality: 85,
     );
+
     if (picked == null || !mounted) return;
 
     setState(() => _isUploadingPost = true);
+
     try {
       await _mediaFirestoreService.createPostImage(
         imageFile: File(picked.path),
         authorId: uid,
       );
+
       if (!mounted) return;
+
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Foto berhasil diunggah!')));
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Gagal mengunggah foto: $e')));
     } finally {
-      if (mounted) setState(() => _isUploadingPost = false);
+      if (mounted) {
+        setState(() => _isUploadingPost = false);
+      }
     }
   }
 
@@ -102,12 +113,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     try {
       await FirebaseFirestore.instance.collection('posts').doc(postId).delete();
+
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Postingan berhasil dihapus.')),
       );
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Gagal menghapus postingan: $e')));
@@ -118,15 +132,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final urls = <String>[];
 
     final singleUrl = (data['imageUrl'] as String?)?.trim() ?? '';
+
     if (singleUrl.isNotEmpty) {
       urls.add(singleUrl);
     }
 
     final listUrls = data['imageUrls'];
+
     if (listUrls is List) {
       for (final item in listUrls) {
         if (item is String) {
           final clean = item.trim();
+
           if (clean.isNotEmpty && !urls.contains(clean)) {
             urls.add(clean);
           }
@@ -135,11 +152,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     final mediaList = data['media'];
+
     if (mediaList is List) {
       for (final item in mediaList) {
         if (item is Map) {
           final type = (item['type'] as String?) ?? 'image';
           final clean = ((item['url'] as String?) ?? '').trim();
+
           if (type == 'image' && clean.isNotEmpty && !urls.contains(clean)) {
             urls.add(clean);
           }
@@ -152,25 +171,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   String _extractPostCaption(_Json data) {
     final caption = (data['caption'] as String?)?.trim() ?? '';
+
     if (caption.isNotEmpty) return caption;
 
-    final content = (data['content'] as String?)?.trim() ?? '';
-    return content;
+    return (data['content'] as String?)?.trim() ?? '';
   }
 
   DateTime _extractCreatedAt(_Json data) {
     final raw = data['createdAt'];
+
     if (raw is Timestamp) return raw.toDate();
     if (raw is DateTime) return raw;
+
     if (raw is String) {
       final parsed = DateTime.tryParse(raw);
+
       if (parsed != null) return parsed;
     }
+
     return DateTime.fromMillisecondsSinceEpoch(0);
   }
 
   String _formatDateId(DateTime dt) {
-    if (dt.millisecondsSinceEpoch == 0) return 'Baru saja';
+    if (dt.millisecondsSinceEpoch == 0) {
+      return 'Baru saja';
+    }
+
     const months = [
       'Januari',
       'Februari',
@@ -185,8 +211,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       'November',
       'Desember',
     ];
-    final m = (dt.month >= 1 && dt.month <= 12) ? months[dt.month - 1] : '';
-    return '${dt.day} $m ${dt.year}';
+
+    final month = months[dt.month - 1];
+
+    return '${dt.day} $month ${dt.year}';
   }
 
   @override
@@ -195,7 +223,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final onSurface = theme.colorScheme.onSurface;
     final cardColor = theme.cardColor;
+
     final placeholderColor = isDark ? Colors.grey[800]! : Colors.grey[300]!;
+
     final currentUser = FirebaseAuth.instance.currentUser;
 
     if (currentUser == null) {
@@ -212,6 +242,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (snapshot.hasError) {
           debugPrint('PROFILE STREAM ERROR: ${snapshot.error}');
         }
+
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
           return const Scaffold(
@@ -220,17 +251,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }
 
         final profile = snapshot.data;
+
         final displayName = (profile?.name.isNotEmpty ?? false)
             ? profile!.name
             : (currentUser.displayName ??
                   currentUser.email?.split('@').first ??
                   'Pengguna UNTALK');
+
         final altName = profile?.altName ?? '';
         final bio = profile?.bio ?? '';
+
         final coverUrl =
             (profile?.coverUrl != null && profile!.coverUrl!.isNotEmpty)
             ? profile.coverUrl!
             : _defaultCover;
+
         final photoUrl =
             (profile?.photoUrl != null && profile!.photoUrl!.isNotEmpty)
             ? profile.photoUrl!
@@ -350,14 +385,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ProfileHeader(
-                    displayName: displayName,
-                    altName: altName,
-                    bio: bio,
-                    coverUrl: coverUrl,
-                    photoUrl: photoUrl,
-                    placeholderColor: placeholderColor,
+                  // Profile Header dengan jumlah Posts dari Firestore.
+                  StreamBuilder<QuerySnapshot<_Json>>(
+                    stream: _postsStream,
+                    builder: (context, postsCountSnapshot) {
+                      final postsCount =
+                          postsCountSnapshot.data?.docs.length ?? 0;
+
+                      return ProfileHeader(
+                        uid: currentUser.uid,
+                        displayName: displayName,
+                        altName: altName,
+                        bio: bio,
+                        coverUrl: coverUrl,
+                        photoUrl: photoUrl,
+                        placeholderColor: placeholderColor,
+                        postsCount: postsCount,
+                        onFollowersTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => FollowListScreen(
+                                uid: currentUser.uid,
+                                type: FollowListType.followers,
+                              ),
+                            ),
+                          );
+                        },
+                        onFollowingTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => FollowListScreen(
+                                uid: currentUser.uid,
+                                type: FollowListType.following,
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
                   ),
+
                   const SizedBox(height: 20),
 
                   Padding(
@@ -441,6 +510,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ],
                     ),
                   ),
+
                   const SizedBox(height: 20),
 
                   StreamBuilder<QuerySnapshot<_Json>>(
@@ -449,7 +519,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       if (postsSnap.hasError) {
                         debugPrint('POSTS STREAM ERROR: ${postsSnap.error}');
                       }
+
                       final docs = postsSnap.data?.docs ?? [];
+
                       final sortedDocs = [...docs]
                         ..sort((a, b) {
                           final dtA = _extractCreatedAt(a.data());
@@ -458,6 +530,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         });
 
                       final photoUrls = <String>[];
+
                       for (final doc in sortedDocs) {
                         for (final url in _extractPostImageUrls(doc.data())) {
                           if (!photoUrls.contains(url)) {
@@ -469,16 +542,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       final latestDoc = sortedDocs.isNotEmpty
                           ? sortedDocs.first
                           : null;
+
                       final latestPost = latestDoc?.data();
+
                       final latestImages = latestPost != null
                           ? _extractPostImageUrls(latestPost)
                           : const <String>[];
+
                       final latestImageUrl = latestImages.isNotEmpty
                           ? latestImages.first
                           : '';
+
                       final latestCaption = latestPost != null
                           ? _extractPostCaption(latestPost)
                           : '';
+
                       final latestDateStr = latestPost != null
                           ? _formatDateId(_extractCreatedAt(latestPost))
                           : '';
@@ -492,6 +570,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             onUploadTap: () =>
                                 _handleUploadNewPhoto(currentUser.uid),
                           ),
+
                           if (latestDoc != null && latestPost != null) ...[
                             const SizedBox(height: 12),
                             Stack(
@@ -548,6 +627,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       );
                     },
                   ),
+
                   const SizedBox(height: 24),
                 ],
               ),

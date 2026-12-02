@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import 'user_profile_screen.dart';
+
+import '../services/follow_service.dart';
+
 import '../models/user_model.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -12,6 +16,11 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
+  final FollowService _followService = FollowService();
+
+  Set<String> _followedUsers = {};
+  bool _isLoadingFollow = true;
+
   final TextEditingController _searchController = TextEditingController();
 
   static const Color primaryColor = Color(0xFFAB1FCA);
@@ -30,6 +39,14 @@ class _SearchScreenState extends State<SearchScreen> {
   void initState() {
     super.initState();
     _searchController.addListener(_searchUsers);
+    _loadFollowedUsers();
+  }
+
+  void _openUserProfile(String uid) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => UserProfileScreen(uid: uid)),
+    );
   }
 
   void _searchUsers() {
@@ -56,6 +73,24 @@ class _SearchScreenState extends State<SearchScreen> {
 
       return name.contains(_searchQuery) || username.contains(_searchQuery);
     }).toList();
+  }
+
+  Future<void> _toggleFollow(String uid) async {
+    try {
+      final updated = await _followService.toggleFollowCreator(uid);
+
+      if (!mounted) return;
+
+      setState(() {
+        _followedUsers = updated;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal memperbarui Follow: $e')));
+    }
   }
 
   @override
@@ -274,28 +309,90 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFF0D9F3), width: 1.5),
-            ),
-            child: CircleAvatar(
-              radius: 25,
-              backgroundColor: const Color(0xFFF9E8FA),
-              backgroundImage: photoUrl != null && photoUrl.isNotEmpty
-                  ? NetworkImage(photoUrl)
-                  : null,
-              child: photoUrl == null || photoUrl.isEmpty
-                  ? Text(
-                      user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                        color: primaryColor,
+          Expanded(
+            child: InkWell(
+              onTap: () => _openUserProfile(user.uid),
+              borderRadius: BorderRadius.circular(12),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFFF0D9F3),
+                        width: 1.5,
                       ),
-                    )
-                  : null,
+                    ),
+                    child: CircleAvatar(
+                      radius: 25,
+                      backgroundColor: const Color(0xFFF9E8FA),
+                      backgroundImage: photoUrl != null && photoUrl.isNotEmpty
+                          ? NetworkImage(photoUrl)
+                          : null,
+                      child: photoUrl == null || photoUrl.isEmpty
+                          ? Text(
+                              user.name.isNotEmpty
+                                  ? user.name[0].toUpperCase()
+                                  : '?',
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.bold,
+                                color: primaryColor,
+                              ),
+                            )
+                          : null,
+                    ),
+                  ),
+
+                  const SizedBox(width: 13),
+
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF202127),
+                          ),
+                        ),
+
+                        if (user.altName != null &&
+                            user.altName!.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            user.altName!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: secondaryText,
+                            ),
+                          ),
+                        ],
+
+                        if (user.bio.isNotEmpty) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            user.bio,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF92959D),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 
@@ -344,19 +441,51 @@ class _SearchScreenState extends State<SearchScreen> {
 
           const SizedBox(width: 8),
 
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [primaryColor, secondaryColor]),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: const Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 14,
-              color: Colors.white,
-            ),
-          ),
+          _isLoadingFollow
+              ? const SizedBox(
+                  width: 85,
+                  height: 36,
+                  child: Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: primaryColor,
+                      ),
+                    ),
+                  ),
+                )
+              : SizedBox(
+                  width: 100,
+                  height: 36,
+                  child: ElevatedButton(
+                    onPressed: () => _toggleFollow(user.uid),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _followedUsers.contains(user.uid)
+                          ? Colors.white
+                          : primaryColor,
+                      foregroundColor: _followedUsers.contains(user.uid)
+                          ? primaryColor
+                          : Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11),
+                        side: BorderSide(color: primaryColor, width: 1),
+                      ),
+                    ),
+                    child: Text(
+                      _followedUsers.contains(user.uid)
+                          ? 'Following'
+                          : 'Follow',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
         ],
       ),
     );
@@ -415,5 +544,26 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _loadFollowedUsers() async {
+    try {
+      final followed = await _followService.getFollowedCreators();
+
+      if (!mounted) return;
+
+      setState(() {
+        _followedUsers = followed;
+        _isLoadingFollow = false;
+      });
+    } catch (e) {
+      debugPrint('Gagal memuat following: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        _isLoadingFollow = false;
+      });
+    }
   }
 }
