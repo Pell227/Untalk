@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import '../services/media_picker_service.dart';
+import '../utils/theme_controller.dart';
 
 class CreatePostScreen extends StatefulWidget {
   final String userName;
@@ -168,7 +169,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     );
   }
 
-  Widget _buildMediaPreview() {
+  Widget _buildMediaPreview({
+    required Color textColor,
+    required Color secondaryTextColor,
+    required Color surfaceColor,
+  }) {
     if (_selectedMedia.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -186,17 +191,18 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
+            Text(
               'Media yang dipilih',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
+                color: textColor,
               ),
             ),
             Text(
               '${_selectedMedia.length} media',
               style: TextStyle(
-                color: Colors.grey.shade600,
+                color: secondaryTextColor,
                 fontSize: 12,
               ),
             ),
@@ -206,7 +212,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         Text(
           '$imageCount foto · $videoCount video',
           style: TextStyle(
-            color: Colors.grey.shade600,
+            color: secondaryTextColor,
             fontSize: 12,
           ),
         ),
@@ -260,9 +266,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                           errorBuilder:
                               (context, error, stackTrace) {
                             return Container(
-                              color: Colors.grey.shade200,
-                              child: const Icon(
+                              color: surfaceColor,
+                              child: Icon(
                                 Icons.broken_image_outlined,
+                                color: secondaryTextColor,
                               ),
                             );
                           },
@@ -306,7 +313,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                   ],
                 )
               : null,
-          color: _canPost ? null : Colors.grey.shade300,
+          color: _canPost
+              ? null
+              : Colors.grey.shade600,
           borderRadius: BorderRadius.circular(8),
         ),
         child: ElevatedButton(
@@ -316,7 +325,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             disabledBackgroundColor: Colors.transparent,
             shadowColor: Colors.transparent,
             foregroundColor: Colors.white,
-            disabledForegroundColor: Colors.white,
+            disabledForegroundColor: Colors.white70,
             padding: const EdgeInsets.symmetric(
               vertical: 14,
             ),
@@ -338,137 +347,182 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 0.5,
-        title: const Text(
-          'Create Post',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 19,
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (context, mode, child) {
+        final isDark = mode == ThemeMode.dark ||
+            (mode == ThemeMode.system &&
+                Theme.of(context).brightness ==
+                    Brightness.dark);
+
+        final backgroundColor = isDark
+            ? const Color(0xFF18191A)
+            : Colors.white;
+
+        final surfaceColor = isDark
+            ? const Color(0xFF242526)
+            : Colors.white;
+
+        final textColor = isDark
+            ? Colors.white
+            : Colors.black;
+
+        final secondaryTextColor = isDark
+            ? Colors.white70
+            : Colors.grey.shade600;
+
+        final dividerColor = isDark
+            ? const Color(0xFF3A3B3C)
+            : Colors.grey.shade200;
+
+        return Scaffold(
+          backgroundColor: backgroundColor,
+          appBar: AppBar(
+            backgroundColor: surfaceColor,
+            foregroundColor: textColor,
+            elevation: 0.5,
+            title: Text(
+              'Create Post',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 19,
+                color: textColor,
+              ),
+            ),
+            centerTitle: false,
           ),
-        ),
-        centerTitle: false,
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+          body: SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment:
+                          CrossAxisAlignment.start,
                       children: [
-                        _buildAvatar(),
-                        const SizedBox(width: 12),
-                        Text(
-                          widget.userName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
+                        Row(
+                          children: [
+                            _buildAvatar(),
+                            const SizedBox(width: 12),
+                            Text(
+                              widget.userName,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: textColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        TextField(
+                          controller: _captionController,
+                          enabled: !_isUploading,
+                          minLines: 4,
+                          maxLines: null,
+                          textCapitalization:
+                              TextCapitalization.sentences,
+                          onChanged: (_) => setState(() {}),
+                          style: TextStyle(
+                            fontSize: 17,
+                            color: textColor,
                           ),
+                          cursorColor: _gradientStart,
+                          decoration: InputDecoration(
+                            hintText: "What's on your mind?",
+                            hintStyle: TextStyle(
+                              color: secondaryTextColor,
+                              fontSize: 18,
+                            ),
+                            border: InputBorder.none,
+                          ),
+                        ),
+                        _buildMediaPreview(
+                          textColor: textColor,
+                          secondaryTextColor:
+                              secondaryTextColor,
+                          surfaceColor: surfaceColor,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: _captionController,
-                      enabled: !_isUploading,
-                      minLines: 4,
-                      maxLines: null,
-                      textCapitalization:
-                          TextCapitalization.sentences,
-                      onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        hintText: "What's on your mind?",
-                        hintStyle: TextStyle(
-                          color: Colors.grey,
-                          fontSize: 18,
-                        ),
-                        border: InputBorder.none,
-                      ),
-                      style: const TextStyle(
-                        fontSize: 17,
-                      ),
-                    ),
-                    _buildMediaPreview(),
-                  ],
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(
-                16,
-                12,
-                16,
-                16,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border(
-                  top: BorderSide(
-                    color: Colors.grey.shade200,
                   ),
                 ),
-              ),
-              child: Column(
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed:
-                          _isUploading || _isPickingMedia
-                              ? null
-                              : _pickMedia,
-                      icon: const Icon(
-                        Icons.add_photo_alternate_outlined,
-                        color: _gradientStart,
-                      ),
-                      label: const Text(
-                        'Add Photos / Videos',
-                        style: TextStyle(
-                          color: _gradientStart,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 13,
-                        ),
-                        side: const BorderSide(
-                          color: _gradientStart,
-                        ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(
+                    16,
+                    12,
+                    16,
+                    16,
+                  ),
+                  decoration: BoxDecoration(
+                    color: surfaceColor,
+                    border: Border(
+                      top: BorderSide(
+                        color: dividerColor,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  if (_isUploading || _isPickingMedia) ...[
-                    const LinearProgressIndicator(
-                      color: _gradientStart,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _isUploading
-                          ? 'Mengunggah postingan...'
-                          : 'Memilih media...',
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 12,
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed:
+                              _isUploading || _isPickingMedia
+                                  ? null
+                                  : _pickMedia,
+                          icon: const Icon(
+                            Icons.add_photo_alternate_outlined,
+                            color: _gradientStart,
+                          ),
+                          label: const Text(
+                            'Add Photos / Videos',
+                            style: TextStyle(
+                              color: _gradientStart,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            padding:
+                                const EdgeInsets.symmetric(
+                              vertical: 13,
+                            ),
+                            side: const BorderSide(
+                              color: _gradientStart,
+                            ),
+                            disabledForegroundColor:
+                                _gradientStart.withOpacity(0.5),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  _buildPostButton(),
-                ],
-              ),
+                      const SizedBox(height: 10),
+                      if (_isUploading || _isPickingMedia) ...[
+                        const LinearProgressIndicator(
+                          color: _gradientStart,
+                          backgroundColor:
+                              Color(0x33333333),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _isUploading
+                              ? 'Mengunggah postingan...'
+                              : 'Memilih media...',
+                          style: TextStyle(
+                            color: secondaryTextColor,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      _buildPostButton(),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

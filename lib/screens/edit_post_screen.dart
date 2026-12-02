@@ -2,9 +2,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-
 import '../models/post_model.dart';
 import '../services/media_picker_service.dart';
+import '../utils/theme_controller.dart';
 
 class EditPostScreen extends StatefulWidget {
   final PostModel post;
@@ -188,7 +188,7 @@ class _EditPostScreenState extends State<EditPostScreen> {
   Widget _buildAvatar() {
     return CircleAvatar(
       radius: 23,
-      backgroundColor: const Color(0xFF1877F2),
+      backgroundColor: _gradientColors.first,
       backgroundImage: widget.avatarUrl != null &&
               widget.avatarUrl!.isNotEmpty
           ? NetworkImage(widget.avatarUrl!)
@@ -265,7 +265,11 @@ class _EditPostScreenState extends State<EditPostScreen> {
     );
   }
 
-  Widget _buildMediaPreview() {
+  Widget _buildMediaPreview({
+    required Color textColor,
+    required Color secondaryTextColor,
+    required Color surfaceColor,
+  }) {
     if (_existingMedia.isEmpty && _newMedia.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -279,17 +283,18 @@ class _EditPostScreenState extends State<EditPostScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
+            Text(
               'Media postingan',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
+                color: textColor,
               ),
             ),
             Text(
               '$totalMedia media',
               style: TextStyle(
-                color: Colors.grey.shade600,
+                color: secondaryTextColor,
                 fontSize: 12,
               ),
             ),
@@ -321,9 +326,10 @@ class _EditPostScreenState extends State<EditPostScreen> {
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) {
                           return Container(
-                            color: Colors.grey.shade200,
-                            child: const Icon(
+                            color: surfaceColor,
+                            child: Icon(
                               Icons.broken_image_outlined,
+                              color: secondaryTextColor,
                             ),
                           );
                         },
@@ -344,9 +350,10 @@ class _EditPostScreenState extends State<EditPostScreen> {
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) {
                         return Container(
-                          color: Colors.grey.shade200,
-                          child: const Icon(
+                          color: surfaceColor,
+                          child: Icon(
                             Icons.broken_image_outlined,
+                            color: secondaryTextColor,
                           ),
                         );
                       },
@@ -362,18 +369,20 @@ class _EditPostScreenState extends State<EditPostScreen> {
     required Widget child,
     required VoidCallback? onPressed,
   }) {
+    final isEnabled = onPressed != null;
+
     return SizedBox(
       width: double.infinity,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: onPressed == null
-              ? null
-              : const LinearGradient(
+          gradient: isEnabled
+              ? const LinearGradient(
                   colors: _gradientColors,
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
-                ),
-          color: onPressed == null ? Colors.grey.shade300 : null,
+                )
+              : null,
+          color: isEnabled ? null : Colors.grey.shade600,
           borderRadius: BorderRadius.circular(8),
         ),
         child: ElevatedButton(
@@ -383,6 +392,7 @@ class _EditPostScreenState extends State<EditPostScreen> {
             disabledBackgroundColor: Colors.transparent,
             shadowColor: Colors.transparent,
             foregroundColor: Colors.white,
+            disabledForegroundColor: Colors.white70,
             padding: const EdgeInsets.symmetric(vertical: 14),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
@@ -396,137 +406,180 @@ class _EditPostScreenState extends State<EditPostScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 0.5,
-        title: const Text(
-          'Edit Post',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 19,
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (context, mode, child) {
+        final isDark = mode == ThemeMode.dark ||
+            (mode == ThemeMode.system &&
+                Theme.of(context).brightness == Brightness.dark);
+
+        final backgroundColor = isDark
+            ? const Color(0xFF18191A)
+            : Colors.white;
+
+        final surfaceColor = isDark
+            ? const Color(0xFF242526)
+            : Colors.white;
+
+        final textColor = isDark
+            ? Colors.white
+            : Colors.black;
+
+        final secondaryTextColor = isDark
+            ? Colors.white70
+            : Colors.grey.shade600;
+
+        final dividerColor = isDark
+            ? const Color(0xFF3A3B3C)
+            : Colors.grey.shade200;
+
+        return Scaffold(
+          backgroundColor: backgroundColor,
+          appBar: AppBar(
+            backgroundColor: surfaceColor,
+            foregroundColor: textColor,
+            elevation: 0.5,
+            title: Text(
+              'Edit Post',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 19,
+                color: textColor,
+              ),
+            ),
           ),
-        ),
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+          body: SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildAvatar(),
-                        const SizedBox(width: 12),
-                        Text(
-                          widget.userName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
+                        Row(
+                          children: [
+                            _buildAvatar(),
+                            const SizedBox(width: 12),
+                            Text(
+                              widget.userName,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: textColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        TextField(
+                          controller: _captionController,
+                          enabled: !_isSaving,
+                          minLines: 4,
+                          maxLines: null,
+                          textCapitalization:
+                              TextCapitalization.sentences,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            hintText: "What's on your mind?",
+                            hintStyle: TextStyle(
+                              color: secondaryTextColor,
+                              fontSize: 18,
+                            ),
+                            border: InputBorder.none,
                           ),
+                          style: TextStyle(
+                            fontSize: 17,
+                            color: textColor,
+                          ),
+                          cursorColor: _gradientColors.first,
+                        ),
+                        _buildMediaPreview(
+                          textColor: textColor,
+                          secondaryTextColor: secondaryTextColor,
+                          surfaceColor: surfaceColor,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: _captionController,
-                      enabled: !_isSaving,
-                      minLines: 4,
-                      maxLines: null,
-                      textCapitalization:
-                          TextCapitalization.sentences,
-                      onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        hintText: "What's on your mind?",
-                        hintStyle: TextStyle(
-                          color: Colors.grey,
-                          fontSize: 18,
-                        ),
-                        border: InputBorder.none,
-                      ),
-                      style: const TextStyle(fontSize: 17),
-                    ),
-                    _buildMediaPreview(),
-                  ],
-                ),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border(
-                  top: BorderSide(
-                    color: Colors.grey.shade200,
                   ),
                 ),
-              ),
-              child: Column(
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _isSaving || _isPickingMedia
-                          ? null
-                          : _pickMedia,
-                      icon: const Icon(
-                        Icons.add_photo_alternate_outlined,
-                        color: Color(0xFFAB1FCA),
-                      ),
-                      label: const Text(
-                        'Add Photos / Videos',
-                        style: TextStyle(
-                          color: Color(0xFFAB1FCA),
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 13,
-                        ),
-                        side: const BorderSide(
-                          color: Color(0xFFAB1FCA),
-                        ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  decoration: BoxDecoration(
+                    color: surfaceColor,
+                    border: Border(
+                      top: BorderSide(
+                        color: dividerColor,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  if (_isSaving || _isPickingMedia) ...[
-                    const LinearProgressIndicator(
-                      color: Color(0xFFAB1FCA),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _isSaving
-                          ? 'Menyimpan perubahan...'
-                          : 'Memilih media...',
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 12,
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _isSaving || _isPickingMedia
+                              ? null
+                              : _pickMedia,
+                          icon: const Icon(
+                            Icons.add_photo_alternate_outlined,
+                            color: Color(0xFFAB1FCA),
+                          ),
+                          label: const Text(
+                            'Add Photos / Videos',
+                            style: TextStyle(
+                              color: Color(0xFFAB1FCA),
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 13,
+                            ),
+                            side: const BorderSide(
+                              color: Color(0xFFAB1FCA),
+                            ),
+                            disabledForegroundColor:
+                                const Color(0xFFAB1FCA)
+                                    .withOpacity(0.5),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  _buildGradientButton(
-                    onPressed: _canSave ? _savePost : null,
-                    child: const Text(
-                      'Save Changes',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
+                      const SizedBox(height: 10),
+                      if (_isSaving || _isPickingMedia) ...[
+                        const LinearProgressIndicator(
+                          color: Color(0xFFAB1FCA),
+                          backgroundColor: Color(0x33333333),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _isSaving
+                              ? 'Menyimpan perubahan...'
+                              : 'Memilih media...',
+                          style: TextStyle(
+                            color: secondaryTextColor,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      _buildGradientButton(
+                        onPressed: _canSave ? _savePost : null,
+                        child: const Text(
+                          'Save Changes',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
