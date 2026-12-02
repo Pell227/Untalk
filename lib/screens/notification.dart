@@ -79,7 +79,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void _openMoreSheet(NotificationModel n) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -92,7 +92,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.black12,
+                color: Theme.of(
+                  sheetContext,
+                ).colorScheme.onSurface.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -151,18 +153,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           if (earlier.isNotEmpty) ...['Earlier', ...earlier],
         ];
 
+        final theme = Theme.of(context);
+        final onSurface = theme.colorScheme.onSurface;
+
         return Scaffold(
-          backgroundColor: Colors.white,
+          backgroundColor: theme.cardColor,
           appBar: AppBar(
-            backgroundColor: Colors.white,
+            backgroundColor: theme.cardColor,
+            foregroundColor: onSurface,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
-            title: const Text(
+            title: Text(
               'Notifications',
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                color: Colors.black,
+                color: onSurface,
               ),
             ),
             actions: [
@@ -245,7 +251,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildFilterChips() {
-    final primary = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    final onSurface = theme.colorScheme.onSurface;
+    final chipColor = theme.brightness == Brightness.dark
+        ? const Color(0xFF2A2A2A)
+        : const Color(0xFFF0F2F5);
 
     Widget chip(String label, bool selected, VoidCallback onTap) {
       return Padding(
@@ -256,11 +267,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           onSelected: (_) => onTap(),
           showCheckmark: false,
           selectedColor: primary.withValues(alpha: 0.15),
-          backgroundColor: const Color(0xFFF0F2F5),
+          backgroundColor: chipColor,
           side: BorderSide.none,
           labelStyle: TextStyle(
             fontWeight: FontWeight.w600,
-            color: selected ? primary : Colors.black87,
+            color: selected ? primary : onSurface,
           ),
         ),
       );
@@ -281,6 +292,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildEmptyState() {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
@@ -292,15 +305,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               Icon(
                 Icons.notifications_none_rounded,
                 size: 72,
-                color: Colors.black26,
+                color: onSurface.withValues(alpha: 0.25),
               ),
               const SizedBox(height: 12),
               Text(
                 _unreadOnly ? 'No unread notifications' : 'No notifications yet',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: Colors.black54,
+                  color: onSurface.withValues(alpha: 0.6),
                 ),
               ),
             ],
@@ -311,24 +324,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildErrorState(Object? error) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.error_outline_rounded,
               size: 56,
-              color: Colors.black26,
+              color: onSurface.withValues(alpha: 0.25),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               "Couldn't load notifications",
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: Colors.black54,
+                color: onSurface.withValues(alpha: 0.6),
               ),
             ),
             const SizedBox(height: 6),
@@ -337,7 +352,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12.5, color: Colors.black45),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: onSurface.withValues(alpha: 0.45),
+              ),
             ),
             const SizedBox(height: 12),
             TextButton(
@@ -362,10 +380,10 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 17,
           fontWeight: FontWeight.w700,
-          color: Colors.black,
+          color: Theme.of(context).colorScheme.onSurface,
         ),
       ),
     );
