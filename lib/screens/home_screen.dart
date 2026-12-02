@@ -1,3 +1,5 @@
+import 'package:facebook/screens/chat_list.dart';
+import 'package:facebook/screens/notification.dart';
 import 'package:flutter/material.dart';
 
 import '../components/storybar.dart';
@@ -76,11 +78,21 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
-            onPressed: () {},
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const NotificationsScreen())
+              );
+            },
             icon: const Icon(Icons.favorite_border, color: Colors.black),
           ),
           IconButton(
-            onPressed: () {},
+            onPressed: () {
+              Navigator.push(
+                context, 
+                MaterialPageRoute(builder: (_) => const ChatListScreen()),
+              );
+            },
             icon: const Icon(Icons.chat_bubble_outline, color: Colors.black),
           ),
           const SizedBox(width: 8),

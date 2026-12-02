@@ -9,12 +9,11 @@ import 'gradient_button.dart';
 class AccountActionsWidget extends StatefulWidget {
   const AccountActionsWidget({super.key});
 
-  /// Panggil method ini untuk memunculkan menu Akun sebagai Bottom Sheet
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -41,7 +40,6 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
     final rootNavigator = Navigator.of(context, rootNavigator: true);
     final messenger = ScaffoldMessenger.of(context);
 
-    // Tutup bottom sheet lebih dulu agar dialog tampil bersih
     Navigator.pop(context);
 
     await showDialog(
@@ -49,113 +47,122 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
       builder: (dialogCtx) {
         bool isSending = false;
         return StatefulBuilder(
-          builder: (ctx, setDialogState) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Text(
-              'Reset Password',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Kami akan mengirimkan tautan atur ulang kata sandi ke email berikut:',
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    hintText: 'Masukkan email akun',
-                    filled: true,
-                    fillColor: Colors.grey.shade100,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
+          builder: (ctx, setDialogState) {
+            final cs = Theme.of(ctx).colorScheme;
+            final isDark = Theme.of(ctx).brightness == Brightness.dark;
+            final mutedText = cs.onSurface.withValues(alpha: 0.7);
+
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: const Text(
+                'Reset Password',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Kami akan mengirimkan tautan atur ulang kata sandi ke email berikut:',
+                    style: TextStyle(fontSize: 13, color: mutedText),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: GestureDetector(
-                    onTap: () {
-                      Navigator.pop(dialogCtx);
-                      rootNavigator.push(
-                        MaterialPageRoute(
-                          builder: (_) => const ForgotPassword(),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      hintText: 'Masukkan email akun',
+                      filled: true,
+                      fillColor: isDark
+                          ? const Color(0xFF2A2A2A)
+                          : Colors.grey.shade100,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: isDark
+                              ? Colors.grey.shade700
+                              : Colors.grey.shade300,
                         ),
-                      );
-                    },
-                    child: const Text(
-                      'Buka halaman Lupa Kata Sandi',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFFAB1FCA),
-                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: GestureDetector(
+                      onTap: () {
+                        Navigator.pop(dialogCtx);
+                        rootNavigator.push(
+                          MaterialPageRoute(
+                            builder: (_) => const ForgotPassword(),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Buka halaman Lupa Kata Sandi',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFFAB1FCA),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSending ? null : () => Navigator.pop(dialogCtx),
+                  child: Text('Batal', style: TextStyle(color: mutedText)),
+                ),
+                SizedBox(
+                  width: 130,
+                  child: GradientButton(
+                    text: 'Kirim Link',
+                    isLoading: isSending,
+                    onPressed: () async {
+                      final email = emailController.text.trim();
+                      if (email.isEmpty) {
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text('Alamat email tidak boleh kosong.'),
+                          ),
+                        );
+                        return;
+                      }
+                      setDialogState(() => isSending = true);
+                      try {
+                        await _authService.resetPassword(email);
+                        if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Tautan reset password dikirim ke $email',
+                            ),
+                          ),
+                        );
+                      } on FirebaseAuthException catch (e) {
+                        setDialogState(() => isSending = false);
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              e.message ?? 'Gagal mengirim tautan reset.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
                 ),
               ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: isSending ? null : () => Navigator.pop(dialogCtx),
-                child: Text(
-                  'Batal',
-                  style: TextStyle(color: Colors.grey.shade600),
-                ),
-              ),
-              SizedBox(
-                width: 130,
-                child: GradientButton(
-                  text: 'Kirim Link',
-                  isLoading: isSending,
-                  onPressed: () async {
-                    final email = emailController.text.trim();
-                    if (email.isEmpty) {
-                      messenger.showSnackBar(
-                        const SnackBar(
-                          content: Text('Alamat email tidak boleh kosong.'),
-                        ),
-                      );
-                      return;
-                    }
-                    setDialogState(() => isSending = true);
-                    try {
-                      await _authService.resetPassword(email);
-                      if (dialogCtx.mounted) Navigator.pop(dialogCtx);
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Tautan reset password dikirim ke $email',
-                          ),
-                        ),
-                      );
-                    } on FirebaseAuthException catch (e) {
-                      setDialogState(() => isSending = false);
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            e.message ?? 'Gagal mengirim tautan reset.',
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -173,9 +180,7 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
 
     if (targetEmail != null && targetEmail.isNotEmpty) {
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('Silakan masuk kembali sebagai $targetEmail'),
-        ),
+        SnackBar(content: Text('Silakan masuk kembali sebagai $targetEmail')),
       );
     }
 
@@ -191,30 +196,33 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
 
     final confirm = await showDialog<bool>(
       context: rootNavigator.context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Keluar dari UNTALK?'),
-        content: const Text('Yakin ingin keluar dari akun saat ini?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              'Batal',
-              style: TextStyle(color: Colors.grey.shade600),
-            ),
+      builder: (ctx) {
+        final mutedText = Theme.of(ctx).colorScheme.onSurface
+            .withValues(alpha: 0.7);
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
-              'Log out',
-              style: TextStyle(
-                color: Color(0xFFF87572),
-                fontWeight: FontWeight.bold,
+          title: const Text('Keluar dari UNTALK?'),
+          content: const Text('Yakin ingin keluar dari akun saat ini?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text('Batal', style: TextStyle(color: mutedText)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text(
+                'Log out',
+                style: TextStyle(
+                  color: Color(0xFFF87572),
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
 
     if (confirm != true) return;
@@ -228,10 +236,16 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final onSurface = cs.onSurface;
+    final mutedText = onSurface.withValues(alpha: 0.7);
+
     final user = FirebaseAuth.instance.currentUser;
     final currentEmail = user?.email ?? 'Akun Terhubung';
-    final currentName = (user?.displayName != null &&
-            user!.displayName!.isNotEmpty)
+    final currentName =
+        (user?.displayName != null && user!.displayName!.isNotEmpty)
         ? user.displayName!
         : (user?.email?.split('@').first ?? 'Pengguna UNTALK');
 
@@ -253,19 +267,20 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
 
-            // Kartu Akun Aktif
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.grey.shade100,
+                color: isDark ? const Color(0xFF2A2A2A) : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(
+                  color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                ),
               ),
               child: Row(
                 children: [
@@ -279,7 +294,7 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
                     ),
                     child: CircleAvatar(
                       radius: 22,
-                      backgroundColor: Colors.white,
+                      backgroundColor: cs.surface,
                       child: Text(
                         currentName.isNotEmpty
                             ? currentName[0].toUpperCase()
@@ -298,17 +313,15 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
                       children: [
                         Text(
                           currentName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
+                            color: onSurface,
                           ),
                         ),
                         Text(
                           currentEmail,
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 12,
-                          ),
+                          style: TextStyle(color: mutedText, fontSize: 12),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -338,7 +351,6 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
               ),
             ),
 
-            // Daftar Akun Lain yang Pernah Login (jika ada)
             if (otherAccounts.isNotEmpty) ...[
               const SizedBox(height: 14),
               Text(
@@ -346,7 +358,7 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Colors.grey.shade600,
+                  color: mutedText,
                 ),
               ),
               const SizedBox(height: 6),
@@ -354,7 +366,8 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
                 (acc) => ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: CircleAvatar(
-                    backgroundColor: const Color(0xFFAB1FCA).withValues(alpha: 0.12),
+                    backgroundColor: const Color(0xFFAB1FCA)
+                        .withValues(alpha: 0.12),
                     child: Text(
                       (acc['name'] ?? 'U')[0].toUpperCase(),
                       style: const TextStyle(
@@ -365,16 +378,20 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
                   ),
                   title: Text(
                     acc['name'] ?? '',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
+                      color: onSurface,
                     ),
                   ),
                   subtitle: Text(
                     acc['email'] ?? '',
-                    style: const TextStyle(fontSize: 12),
+                    style: TextStyle(fontSize: 12, color: mutedText),
                   ),
-                  trailing: const Icon(Icons.swap_horiz, color: Color(0xFFAB1FCA)),
+                  trailing: const Icon(
+                    Icons.swap_horiz,
+                    color: Color(0xFFAB1FCA),
+                  ),
                   onTap: () => _handleSwitchAccount(targetEmail: acc['email']),
                 ),
               ),
@@ -383,45 +400,42 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
             const SizedBox(height: 12),
             const Divider(),
 
-            // 1. Tombol Switch Account
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               leading: const Icon(
                 Icons.switch_account_outlined,
                 color: Color(0xFFAB1FCA),
               ),
-              title: const Text(
+              title: Text(
                 'Switch Account',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(fontWeight: FontWeight.w600, color: onSurface),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 'Keluar sementara dan masuk dengan akun lain',
-                style: TextStyle(fontSize: 12),
+                style: TextStyle(fontSize: 12, color: mutedText),
               ),
               onTap: () => _handleSwitchAccount(),
             ),
 
-            // 2. Tombol Reset Password
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               leading: const Icon(
                 Icons.lock_reset_outlined,
                 color: Color(0xFFAB1FCA),
               ),
-              title: const Text(
+              title: Text(
                 'Reset Password',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(fontWeight: FontWeight.w600, color: onSurface),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 'Kirim tautan atur ulang kata sandi ke email',
-                style: TextStyle(fontSize: 12),
+                style: TextStyle(fontSize: 12, color: mutedText),
               ),
               onTap: _handleResetPassword,
             ),
 
             const Divider(),
 
-            // 3. Tombol Logout
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               leading: const Icon(
