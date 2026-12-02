@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import '../models/post_model.dart';
 import '../widgets/posts/comment_section.dart';
@@ -11,15 +12,19 @@ import 'post_header.dart';
 class PostCard extends StatefulWidget {
   final PostModel post;
   final String currentUserName;
+  final bool isOwner;
   final VoidCallback onLike;
   final VoidCallback onSave;
+  final VoidCallback onDelete;
 
   const PostCard({
     super.key,
     required this.post,
     required this.currentUserName,
+    required this.isOwner,
     required this.onLike,
     required this.onSave,
+    required this.onDelete,
   });
 
   @override
@@ -32,7 +37,33 @@ class _PostCardState extends State<PostCard>
   late Animation<double> _heartScale;
   late Animation<double> _heartOpacity;
 
+  final PageController _pageController = PageController();
+
+  int _currentImageIndex = 0;
+
   PostModel get post => widget.post;
+
+  List<Map<String, String>> get _mediaItems {
+    if (post.media.isNotEmpty) {
+      return post.media;
+    }
+
+    if (post.imageUrls.isNotEmpty) {
+      return post.imageUrls
+          .map((url) => {'url': url, 'type': 'image'})
+          .toList();
+    }
+
+    return [];
+  }
+
+  int get _mediaCount {
+    if (_mediaItems.isNotEmpty) {
+      return _mediaItems.length;
+    }
+
+    return post.imagesBase64.length;
+  }
 
   String get _timeAgo {
     final difference = DateTime.now().difference(post.createdAt);
@@ -66,27 +97,21 @@ class _PostCardState extends State<PostCard>
         tween: Tween<double>(
           begin: 0.4,
           end: 1.25,
-        ).chain(
-          CurveTween(curve: Curves.easeOut),
-        ),
+        ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 45,
       ),
       TweenSequenceItem(
         tween: Tween<double>(
           begin: 1.25,
           end: 1.0,
-        ).chain(
-          CurveTween(curve: Curves.easeInOut),
-        ),
+        ).chain(CurveTween(curve: Curves.easeInOut)),
         weight: 25,
       ),
       TweenSequenceItem(
         tween: Tween<double>(
           begin: 1.0,
           end: 0.8,
-        ).chain(
-          CurveTween(curve: Curves.easeIn),
-        ),
+        ).chain(CurveTween(curve: Curves.easeIn)),
         weight: 30,
       ),
     ]).animate(_heartController);
@@ -116,10 +141,10 @@ class _PostCardState extends State<PostCard>
   @override
   void dispose() {
     _heartController.dispose();
+    _pageController.dispose();
     super.dispose();
   }
 
-  // Double-tap foto untuk memberikan Like
   void _handleDoubleTap() {
     _heartController.forward(from: 0);
 
@@ -128,14 +153,19 @@ class _PostCardState extends State<PostCard>
     }
   }
 
-  // Mengubah Base64 menjadi bytes untuk ditampilkan
-  Uint8List? _getImageBytes() {
-    final imageBase64 = post.imageBase64;
+  void _openComments() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CommentSection(
+          currentUserName: widget.currentUserName,
+          postId: post.id,
+        ),
+      ),
+    );
+  }
 
-    if (imageBase64 == null || imageBase64.isEmpty) {
-      return null;
-    }
-
+  Uint8List? _getImageBytes(String imageBase64) {
     try {
       return base64Decode(imageBase64);
     } catch (_) {
@@ -143,14 +173,75 @@ class _PostCardState extends State<PostCard>
     }
   }
 
-  // Menampilkan foto postingan
-  Widget _buildPostImage() {
-    final imageBytes = _getImageBytes();
+  Widget _buildHeartAnimation() {
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _heartController,
+        builder: (context, child) {
+          return Opacity(
+            opacity: _heartOpacity.value,
+            child: Transform.scale(
+              scale: _heartScale.value,
+              child: const Icon(
+                Icons.favorite,
+                color: Colors.white,
+                size: 105,
+                shadows: [
+                  Shadow(
+                    color: Colors.black38,
+                    blurRadius: 12,
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildNetworkImage(String imageUrl) {
+    return SizedBox(
+      width: double.infinity,
+      height: 300,
+      child: Image.network(
+        imageUrl,
+        fit: BoxFit.contain,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+
+          return Container(
+            height: 300,
+            color: Colors.grey.shade100,
+            alignment: Alignment.center,
+            child: const CircularProgressIndicator(
+              color: Color(0xFF1877F2),
+            ),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) {
+          return Container(
+            height: 300,
+            color: Colors.grey.shade200,
+            alignment: Alignment.center,
+            child: const Icon(
+              Icons.broken_image_outlined,
+              size: 42,
+              color: Colors.grey,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildBase64Image(String imageBase64) {
+    final imageBytes = _getImageBytes(imageBase64);
 
     if (imageBytes == null) {
       return Container(
         width: double.infinity,
-        height: 220,
+        height: 300,
         color: Colors.grey.shade200,
         alignment: Alignment.center,
         child: const Icon(
@@ -161,57 +252,135 @@ class _PostCardState extends State<PostCard>
       );
     }
 
+    return SizedBox(
+      width: double.infinity,
+      height: 300,
+      child: Image.memory(
+        imageBytes,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) {
+          return const Center(
+            child: Icon(
+              Icons.broken_image_outlined,
+              size: 42,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildMediaItem(int index) {
+    final mediaItems = _mediaItems;
+
+    if (mediaItems.isEmpty) {
+      return GestureDetector(
+        onDoubleTap: _handleDoubleTap,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            _buildBase64Image(post.imagesBase64[index]),
+            _buildHeartAnimation(),
+          ],
+        ),
+      );
+    }
+
+    final media = mediaItems[index];
+    final url = media['url'] ?? '';
+    final type = media['type'] ?? 'image';
+
     return GestureDetector(
       onDoubleTap: _handleDoubleTap,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: Image.memory(
-              imageBytes,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) {
-                return const SizedBox(
-                  height: 220,
-                  child: Center(
-                    child: Icon(
-                      Icons.broken_image_outlined,
-                      size: 42,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-
-          // Animasi hati ketika foto di-double-tap
-          IgnorePointer(
-            child: AnimatedBuilder(
-              animation: _heartController,
-              builder: (context, child) {
-                return Opacity(
-                  opacity: _heartOpacity.value,
-                  child: Transform.scale(
-                    scale: _heartScale.value,
-                    child: const Icon(
-                      Icons.favorite,
-                      color: Colors.white,
-                      size: 105,
-                      shadows: [
-                        Shadow(
-                          color: Colors.black38,
-                          blurRadius: 12,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
+          if (type == 'video')
+            _PostVideoPlayer(url: url)
+          else
+            _buildNetworkImage(url),
+          _buildHeartAnimation(),
         ],
       ),
+    );
+  }
+
+  Widget _buildPostImages() {
+    if (_mediaCount == 0) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      children: [
+        Stack(
+          children: [
+            SizedBox(
+              height: 300,
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: _mediaCount,
+                onPageChanged: (index) {
+                  setState(() {
+                    _currentImageIndex = index;
+                  });
+                },
+                itemBuilder: (context, index) {
+                  return _buildMediaItem(index);
+                },
+              ),
+            ),
+            if (_mediaCount > 1)
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${_currentImageIndex + 1}/$_mediaCount',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (_mediaCount > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(
+                _mediaCount,
+                (index) {
+                  final isActive = index == _currentImageIndex;
+
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: isActive ? 8 : 6,
+                    height: isActive ? 8 : 6,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isActive
+                          ? const Color(0xFF1877F2)
+                          : Colors.grey.shade400,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -221,8 +390,7 @@ class _PostCardState extends State<PostCard>
         ? 'U'
         : post.userName[0].toUpperCase();
 
-    final hasImage =
-        post.imageBase64 != null && post.imageBase64!.isNotEmpty;
+    final hasMedia = _mediaCount > 0;
 
     return Container(
       color: Colors.white,
@@ -235,84 +403,171 @@ class _PostCardState extends State<PostCard>
             timeAgo: _timeAgo,
             initial: initial,
             profileImage: post.avatarUrl,
+            isOwner: widget.isOwner,
+            onDelete: widget.onDelete,
           ),
-
-          // Foto postingan
-          if (hasImage) _buildPostImage(),
-
-          // Caption tanpa foto
-          if (!hasImage && post.content.isNotEmpty)
+          if (hasMedia) _buildPostImages(),
+          if (post.content.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
               child: Text(
                 post.content,
                 style: const TextStyle(fontSize: 15),
               ),
             ),
-
-          // Caption dengan foto
-          if (hasImage && post.content.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                14,
-                10,
-                14,
-                4,
-              ),
-              child: Text(
-                post.content,
-                style: const TextStyle(fontSize: 15),
-              ),
-            ),
-
-          // Jumlah Like
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-            ),
-            child: Text(
-              '${post.likeCount} suka',
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 4),
-
-          // Tombol Like dan Save
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 8,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             child: ReactionButton(
               isLiked: post.isLiked,
               isSaved: post.isSaved,
+              likeCount: post.likeCount,
               onLike: widget.onLike,
               onSave: widget.onSave,
-            ),
-          ),
-
-          const Divider(height: 1),
-
-          // Bagian komentar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              14,
-              8,
-              14,
-              12,
-            ),
-            child: CommentSection(
-              currentUserName: widget.currentUserName,
-              postId: post.id,
+              onComment: _openComments,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PostVideoPlayer extends StatefulWidget {
+  final String url;
+
+  const _PostVideoPlayer({
+    required this.url,
+  });
+
+  @override
+  State<_PostVideoPlayer> createState() => _PostVideoPlayerState();
+}
+
+class _PostVideoPlayerState extends State<_PostVideoPlayer> {
+  VideoPlayerController? _controller;
+  bool _hasError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeVideo();
+  }
+
+  Future<void> _initializeVideo() async {
+    try {
+      final controller = VideoPlayerController.networkUrl(
+        Uri.parse(widget.url),
+      );
+
+      _controller = controller;
+
+      await controller.initialize();
+      await controller.setLooping(true);
+
+      if (!mounted) return;
+
+      setState(() {});
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _hasError = true;
+      });
+    }
+  }
+
+  Future<void> _togglePlayback() async {
+    final controller = _controller;
+
+    if (controller == null || !controller.value.isInitialized) return;
+
+    if (controller.value.isPlaying) {
+      await controller.pause();
+    } else {
+      await controller.play();
+    }
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+
+    if (_hasError) {
+      return Container(
+        width: double.infinity,
+        height: 300,
+        color: Colors.black,
+        alignment: Alignment.center,
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.error_outline,
+              color: Colors.white,
+              size: 40,
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Video tidak dapat diputar',
+              style: TextStyle(color: Colors.white),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (controller == null || !controller.value.isInitialized) {
+      return Container(
+        width: double.infinity,
+        height: 300,
+        color: Colors.black,
+        alignment: Alignment.center,
+        child: const CircularProgressIndicator(
+          color: Colors.white,
+        ),
+      );
+    }
+
+    return GestureDetector(
+      onTap: _togglePlayback,
+      child: Container(
+        width: double.infinity,
+        height: 300,
+        color: Colors.black,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Center(
+              child: AspectRatio(
+                aspectRatio: controller.value.aspectRatio,
+                child: VideoPlayer(controller),
+              ),
+            ),
+            if (!controller.value.isPlaying)
+              Container(
+                decoration: const BoxDecoration(
+                  color: Colors.black45,
+                  shape: BoxShape.circle,
+                ),
+                padding: const EdgeInsets.all(12),
+                child: const Icon(
+                  Icons.play_arrow,
+                  color: Colors.white,
+                  size: 42,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/post_model.dart';
 import 'post_card.dart';
@@ -7,6 +8,7 @@ class FeedList extends StatelessWidget {
   final List<PostModel> posts;
   final ValueChanged<PostModel> onLike;
   final ValueChanged<PostModel> onSave;
+  final ValueChanged<PostModel> onDelete;
   final String currentUserName;
 
   const FeedList({
@@ -14,6 +16,7 @@ class FeedList extends StatelessWidget {
     required this.posts,
     required this.onLike,
     required this.onSave,
+    required this.onDelete,
     required this.currentUserName,
   });
 
@@ -27,17 +30,22 @@ class FeedList extends StatelessWidget {
       );
     }
 
+    final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+
     return ListView.builder(
       padding: EdgeInsets.zero,
       itemCount: posts.length,
       itemBuilder: (context, index) {
         final post = posts[index];
+        final isOwner = post.userId == currentUserId;
 
         return PostCard(
           post: post,
           currentUserName: currentUserName,
+          isOwner: isOwner,
           onLike: () => onLike(post),
           onSave: () => onSave(post),
+          onDelete: () => onDelete(post),
         );
       },
     );

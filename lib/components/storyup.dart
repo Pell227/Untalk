@@ -1,5 +1,7 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 class Storyup extends StatefulWidget {
   final List<Map<String, dynamic>> stories;
@@ -22,10 +24,16 @@ class _StoryupState extends State<Storyup>
   late AnimationController _controller;
   late List<Map<String, dynamic>> items;
 
+  VideoPlayerController? _videoController;
+
   int currentStoryIndex = 0;
   int currentIndex = 0;
 
   static const Duration storyDuration = Duration(seconds: 5);
+
+  bool _isVideoLoading = false;
+  bool _isVideoError = false;
+  bool _isPaused = false;
 
   @override
   void initState() {
@@ -58,18 +66,124 @@ class _StoryupState extends State<Storyup>
     currentIndex = 0;
   }
 
-  void _startStory() {
+  Future<void> _disposeVideo() async {
+    final controller = _videoController;
+    _videoController = null;
+
+    if (controller != null) {
+      await controller.pause();
+      await controller.dispose();
+    }
+  }
+
+  Future<void> _startStory() async {
+    if (!mounted) return;
+
+    await _disposeVideo();
+
+    if (!mounted) return;
+
     if (items.isEmpty) {
       _nextUser();
       return;
     }
+
+    final story = items[currentIndex];
 
     widget.stories[currentStoryIndex]['isViewed'] = true;
 
     _controller
       ..stop()
       ..reset()
-      ..forward();
+      ..duration = storyDuration;
+
+    _isPaused = false;
+    _isVideoLoading = false;
+    _isVideoError = false;
+
+    if (mounted) {
+      setState(() {});
+    }
+
+    if (story['type'] == 'video') {
+      await _initializeVideo(story);
+    } else {
+      _controller.forward();
+    }
+  }
+
+  Future<void> _initializeVideo(Map<String, dynamic> story) async {
+    final videoUrl = story['videoUrl']?.toString();
+
+    if (videoUrl == null || videoUrl.isEmpty) {
+      if (!mounted) return;
+
+      setState(() {
+        _isVideoError = true;
+      });
+
+      _controller.forward();
+      return;
+    }
+
+    setState(() {
+      _isVideoLoading = true;
+    });
+
+    try {
+      final videoController = VideoPlayerController.networkUrl(
+        Uri.parse(videoUrl),
+      );
+
+      _videoController = videoController;
+
+      await videoController.initialize();
+
+      if (!mounted || _videoController != videoController) {
+        await videoController.dispose();
+        return;
+      }
+
+      videoController.setLooping(false);
+
+      final duration = videoController.value.duration;
+
+      _controller.duration = duration > Duration.zero
+          ? duration
+          : storyDuration;
+
+      videoController.addListener(_onVideoChanged);
+
+      setState(() {
+        _isVideoLoading = false;
+      });
+
+      await videoController.play();
+      _controller.forward();
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isVideoLoading = false;
+        _isVideoError = true;
+      });
+
+      _controller.forward();
+    }
+  }
+
+  void _onVideoChanged() {
+    final controller = _videoController;
+
+    if (!mounted || controller == null) return;
+
+    if (controller.value.hasError) {
+      if (!_isVideoError) {
+        setState(() {
+          _isVideoError = true;
+        });
+      }
+    }
   }
 
   void _onAnimationStatus(AnimationStatus status) {
@@ -78,44 +192,46 @@ class _StoryupState extends State<Storyup>
     }
   }
 
-  void _nextStory() {
+  Future<void> _nextStory() async {
     if (currentIndex < items.length - 1) {
       setState(() {
         currentIndex++;
       });
 
-      _startStory();
+      await _startStory();
     } else {
-      _nextUser();
+      await _nextUser();
     }
   }
 
-  void _nextUser() {
+  Future<void> _nextUser() async {
     if (currentStoryIndex < widget.stories.length - 1) {
       setState(() {
         currentStoryIndex++;
         _loadCurrentStory();
       });
 
-      _startStory();
+      await _startStory();
     } else {
-      Navigator.pop(context);
+      if (mounted) {
+        Navigator.pop(context);
+      }
     }
   }
 
-  void _previousStory() {
+  Future<void> _previousStory() async {
     if (currentIndex > 0) {
       setState(() {
         currentIndex--;
       });
 
-      _startStory();
+      await _startStory();
     } else {
-      _previousUser();
+      await _previousUser();
     }
   }
 
-  void _previousUser() {
+  Future<void> _previousUser() async {
     if (currentStoryIndex > 0) {
       setState(() {
         currentStoryIndex--;
@@ -123,12 +239,43 @@ class _StoryupState extends State<Storyup>
         currentIndex = items.length - 1;
       });
 
-      _startStory();
+      await _startStory();
     } else {
+      final controller = _videoController;
+
+      if (controller != null && controller.value.isInitialized) {
+        await controller.seekTo(Duration.zero);
+        await controller.play();
+      }
+
       _controller
         ..stop()
         ..reset()
         ..forward();
+
+      _isPaused = false;
+
+      if (mounted) {
+        setState(() {});
+      }
+    }
+  }
+
+  Future<void> _togglePause() async {
+    if (_isVideoLoading) return;
+
+    if (_isPaused) {
+      await _videoController?.play();
+      _controller.forward();
+    } else {
+      await _videoController?.pause();
+      _controller.stop();
+    }
+
+    if (mounted) {
+      setState(() {
+        _isPaused = !_isPaused;
+      });
     }
   }
 
@@ -169,32 +316,89 @@ class _StoryupState extends State<Storyup>
     );
   }
 
-  // Menampilkan foto atau teks sesuai jenis Story.
   Widget _buildStoryContent(Map<String, dynamic> story) {
-    if (story['type'] == 'image') {
-      final imagePath = story['imagePath'] as String?;
+    final type = story['type']?.toString() ?? '';
 
-      if (imagePath == null || imagePath.isEmpty) {
+    if (type == 'video') {
+      if (_isVideoError) {
         return const Center(
           child: Text(
-            'Foto tidak ditemukan',
+            'Video tidak dapat diputar',
             style: TextStyle(color: Colors.white),
           ),
         );
       }
 
-      return SizedBox.expand(
-        child: Image.file(
-          File(imagePath),
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) {
-            return const Center(
-              child: Text(
-                'Gagal menampilkan foto',
-                style: TextStyle(color: Colors.white),
-              ),
-            );
-          },
+      if (_isVideoLoading ||
+          _videoController == null ||
+          !_videoController!.value.isInitialized) {
+        return const Center(
+          child: CircularProgressIndicator(
+            color: Colors.white,
+          ),
+        );
+      }
+
+      final controller = _videoController!;
+      final videoSize = controller.value.size;
+
+      return GestureDetector(
+        onTap: _togglePause,
+        child: SizedBox.expand(
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: videoSize.width,
+              height: videoSize.height,
+              child: VideoPlayer(controller),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (type == 'image') {
+      final imageUrl = story['imageUrl']?.toString();
+      final imagePath = story['imagePath']?.toString();
+
+      if (imageUrl != null && imageUrl.isNotEmpty) {
+        return SizedBox.expand(
+          child: Image.network(
+            imageUrl,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) {
+              return const Center(
+                child: Text(
+                  'Gagal menampilkan foto',
+                  style: TextStyle(color: Colors.white),
+                ),
+              );
+            },
+          ),
+        );
+      }
+
+      if (imagePath != null && imagePath.isNotEmpty) {
+        return SizedBox.expand(
+          child: Image.file(
+            File(imagePath),
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) {
+              return const Center(
+                child: Text(
+                  'Gagal menampilkan foto',
+                  style: TextStyle(color: Colors.white),
+                ),
+              );
+            },
+          ),
+        );
+      }
+
+      return const Center(
+        child: Text(
+          'Foto tidak ditemukan',
+          style: TextStyle(color: Colors.white),
         ),
       );
     }
@@ -224,6 +428,8 @@ class _StoryupState extends State<Storyup>
   void dispose() {
     _controller.removeStatusListener(_onAnimationStatus);
     _controller.dispose();
+    _videoController?.removeListener(_onVideoChanged);
+    _videoController?.dispose();
     super.dispose();
   }
 
@@ -233,15 +439,18 @@ class _StoryupState extends State<Storyup>
       return const Scaffold(
         backgroundColor: Colors.black,
         body: Center(
-          child: CircularProgressIndicator(color: Colors.white),
+          child: CircularProgressIndicator(
+            color: Colors.white,
+          ),
         ),
       );
     }
 
     final currentUser = widget.stories[currentStoryIndex];
 
-    final username = currentUser['name'] as String;
-    final initial = currentUser['initial'] as String;
+    final username = currentUser['name']?.toString() ?? 'User';
+    final initial = currentUser['initial']?.toString() ?? 'U';
+    final avatarUrl = currentUser['avatarUrl']?.toString();
 
     final currentStory = items[currentIndex];
 
@@ -263,7 +472,14 @@ class _StoryupState extends State<Storyup>
             Positioned.fill(
               child: _buildStoryContent(currentStory),
             ),
-
+            if (_isPaused && currentStory['type'] == 'video')
+              const Center(
+                child: Icon(
+                  Icons.play_arrow,
+                  color: Colors.white70,
+                  size: 70,
+                ),
+              ),
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -278,25 +494,27 @@ class _StoryupState extends State<Storyup>
                         (index) => _buildProgressBar(index),
                       ),
                     ),
-
                     const SizedBox(height: 15),
-
                     Row(
                       children: [
                         CircleAvatar(
                           radius: 19,
                           backgroundColor: Colors.white,
-                          child: Text(
-                            initial,
-                            style: const TextStyle(
-                              color: Colors.black,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                          backgroundImage:
+                              avatarUrl != null && avatarUrl.isNotEmpty
+                                  ? NetworkImage(avatarUrl)
+                                  : null,
+                          child: avatarUrl == null || avatarUrl.isEmpty
+                              ? Text(
+                                  initial,
+                                  style: const TextStyle(
+                                    color: Colors.black,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                )
+                              : null,
                         ),
-
                         const SizedBox(width: 10),
-
                         Text(
                           username,
                           style: const TextStyle(
@@ -305,9 +523,7 @@ class _StoryupState extends State<Storyup>
                             fontSize: 14,
                           ),
                         ),
-
                         const Spacer(),
-
                         IconButton(
                           onPressed: () {
                             Navigator.pop(context);
