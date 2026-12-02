@@ -1,12 +1,16 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
+import '../services/media_picker_service.dart';
 
 class CreatePostScreen extends StatefulWidget {
   final String userName;
   final String? avatarUrl;
-  final Future<void> Function(String content, List<String> mediaPaths) onPost;
+
+  final Future<void> Function(
+    String content,
+    List<String> imagePaths,
+  ) onPost;
 
   const CreatePostScreen({
     super.key,
@@ -20,8 +24,9 @@ class CreatePostScreen extends StatefulWidget {
 }
 
 class _CreatePostScreenState extends State<CreatePostScreen> {
-  final TextEditingController _captionController = TextEditingController();
-  final ImagePicker _imagePicker = ImagePicker();
+  final TextEditingController _captionController =
+      TextEditingController();
+
   final List<String> _selectedMedia = [];
 
   bool _isPickingMedia = false;
@@ -35,7 +40,16 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   bool _isVideo(String path) {
     final extension = path.split('.').last.toLowerCase();
-    return ['mp4', 'mov', 'm4v', 'webm', '3gp', 'avi'].contains(extension);
+
+    return [
+      'mp4',
+      'mov',
+      'm4v',
+      '3gp',
+      'mkv',
+      'webm',
+      'avi',
+    ].contains(extension);
   }
 
   @override
@@ -52,24 +66,30 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     });
 
     try {
-      final List<XFile> pickedMedia =
-          await _imagePicker.pickMultipleMedia(imageQuality: 85);
+      final pickedMedia = await MediaPickerService.pickMedia(
+        context,
+        allowMultiple: true,
+      );
 
       if (!mounted) return;
 
-      final newPaths = pickedMedia
-          .map((file) => file.path)
-          .where((path) => !_selectedMedia.contains(path))
-          .toList();
+      if (pickedMedia.isNotEmpty) {
+        final newPaths = pickedMedia
+            .map((media) => media.path)
+            .where((path) => !_selectedMedia.contains(path))
+            .toList();
 
-      setState(() {
-        _selectedMedia.addAll(newPaths);
-      });
+        setState(() {
+          _selectedMedia.addAll(newPaths);
+        });
+      }
     } catch (error) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memilih media: $error')),
+        SnackBar(
+          content: Text('Gagal memilih media: $error'),
+        ),
       );
     } finally {
       if (mounted) {
@@ -108,7 +128,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal membuat postingan: $error')),
+        SnackBar(
+          content: Text('Gagal membuat postingan: $error'),
+        ),
       );
     } finally {
       if (mounted) {
@@ -123,11 +145,13 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     return CircleAvatar(
       radius: 23,
       backgroundColor: const Color(0xFF1877F2),
-      backgroundImage: widget.avatarUrl != null &&
-              widget.avatarUrl!.isNotEmpty
-          ? NetworkImage(widget.avatarUrl!)
-          : null,
-      child: widget.avatarUrl == null || widget.avatarUrl!.isEmpty
+      backgroundImage:
+          widget.avatarUrl != null &&
+                  widget.avatarUrl!.isNotEmpty
+              ? NetworkImage(widget.avatarUrl!)
+              : null,
+      child: widget.avatarUrl == null ||
+              widget.avatarUrl!.isEmpty
           ? Text(
               widget.userName.isEmpty
                   ? 'U'
@@ -145,6 +169,12 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     if (_selectedMedia.isEmpty) {
       return const SizedBox.shrink();
     }
+
+    final videoCount =
+        _selectedMedia.where(_isVideo).length;
+
+    final imageCount =
+        _selectedMedia.length - videoCount;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,12 +199,21 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             ),
           ],
         ),
+        const SizedBox(height: 6),
+        Text(
+          '$imageCount foto · $videoCount video',
+          style: TextStyle(
+            color: Colors.grey.shade600,
+            fontSize: 12,
+          ),
+        ),
         const SizedBox(height: 10),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: _selectedMedia.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate:
+              const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 3,
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
@@ -191,48 +230,41 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                   child: isVideo
                       ? Container(
                           color: Colors.black87,
-                          child: const Center(
-                            child: Icon(
-                              Icons.play_circle_fill,
-                              color: Colors.white,
-                              size: 42,
-                            ),
+                          child: const Column(
+                            mainAxisAlignment:
+                                MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.play_circle_fill,
+                                color: Colors.white,
+                                size: 38,
+                              ),
+                              SizedBox(height: 5),
+                              Text(
+                                'VIDEO',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
                           ),
                         )
                       : Image.file(
                           File(path),
                           fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
+                          errorBuilder:
+                              (context, error, stackTrace) {
                             return Container(
                               color: Colors.grey.shade200,
-                              child: const Icon(Icons.broken_image_outlined),
+                              child: const Icon(
+                                Icons.broken_image_outlined,
+                              ),
                             );
                           },
                         ),
                 ),
-                if (isVideo)
-                  Positioned(
-                    left: 5,
-                    bottom: 5,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: const Text(
-                        'VIDEO',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
                 if (!_isUploading)
                   Positioned(
                     top: 5,
@@ -303,7 +335,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                       enabled: !_isUploading,
                       minLines: 4,
                       maxLines: null,
-                      textCapitalization: TextCapitalization.sentences,
+                      textCapitalization:
+                          TextCapitalization.sentences,
                       onChanged: (_) => setState(() {}),
                       decoration: const InputDecoration(
                         hintText: "What's on your mind?",
@@ -313,7 +346,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         ),
                         border: InputBorder.none,
                       ),
-                      style: const TextStyle(fontSize: 17),
+                      style: const TextStyle(
+                        fontSize: 17,
+                      ),
                     ),
                     _buildMediaPreview(),
                   ],
@@ -321,11 +356,18 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               ),
             ),
             Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              padding: const EdgeInsets.fromLTRB(
+                16,
+                12,
+                16,
+                16,
+              ),
               decoration: BoxDecoration(
                 color: Colors.white,
                 border: Border(
-                  top: BorderSide(color: Colors.grey.shade200),
+                  top: BorderSide(
+                    color: Colors.grey.shade200,
+                  ),
                 ),
               ),
               child: Column(
@@ -334,18 +376,26 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     width: double.infinity,
                     child: OutlinedButton.icon(
                       onPressed:
-                          _isUploading || _isPickingMedia ? null : _pickMedia,
+                          _isUploading || _isPickingMedia
+                              ? null
+                              : _pickMedia,
                       icon: const Icon(
-                        Icons.perm_media_outlined,
+                        Icons.add_photo_alternate_outlined,
                         color: Color(0xFF1877F2),
                       ),
                       label: const Text(
                         'Add Photos / Videos',
-                        style: TextStyle(color: Color(0xFF1877F2)),
+                        style: TextStyle(
+                          color: Color(0xFF1877F2),
+                        ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        side: BorderSide(color: Colors.grey.shade300),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 13,
+                        ),
+                        side: BorderSide(
+                          color: Colors.grey.shade300,
+                        ),
                       ),
                     ),
                   ),
@@ -369,14 +419,20 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: _canPost ? _submitPost : null,
+                      onPressed:
+                          _canPost ? _submitPost : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1877F2),
-                        disabledBackgroundColor: Colors.grey.shade300,
+                        backgroundColor:
+                            const Color(0xFF1877F2),
+                        disabledBackgroundColor:
+                            Colors.grey.shade300,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                        ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius:
+                              BorderRadius.circular(8),
                         ),
                       ),
                       child: const Text(

@@ -1,22 +1,25 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'firebase_options.dart';
 
 import 'components/chat_bird.dart';
 import 'components/clapperboard.dart';
 import 'components/navbar.dart';
 import 'components/navbar_anim.dart';
 import 'components/profileIcon.dart';
-import 'firebase_options.dart';
-import 'models/chat_model.dart';
-import 'screens/chat_list.dart';
-import 'screens/friend_screen.dart';
-import 'screens/home_screen.dart';
-import 'screens/profile.dart';
-import 'screens/reels_screen.dart';
-import 'screens/search_screen.dart';
+
 import 'screens/splash_screen.dart';
+import 'screens/profile.dart';
+import 'screens/home_screen.dart';
+import 'screens/friend_screen.dart';
+import 'screens/reels_screen.dart';
+import 'screens/chat_list.dart';
+import 'screens/search_screen.dart';
+
+import 'models/chat_model.dart';
 import 'services/chat_service.dart';
 import 'utils/chat_utils.dart';
 import 'utils/theme_controller.dart';
@@ -31,18 +34,18 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   final supabaseUrl = dotenv.env['SUPABASE_URL'];
-  final supabaseAnonKey = dotenv.env['SUPABASE_ANON_KEY'];
+  final supabaseKey = dotenv.env['SUPABASE_ANON_KEY'];
 
   if (supabaseUrl == null ||
       supabaseUrl.isEmpty ||
-      supabaseAnonKey == null ||
-      supabaseAnonKey.isEmpty) {
+      supabaseKey == null ||
+      supabaseKey.isEmpty) {
     throw Exception(
       'SUPABASE_URL atau SUPABASE_ANON_KEY belum dikonfigurasi di .env',
     );
   }
 
-  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
 
   ChatService.instance.start();
 
@@ -113,14 +116,6 @@ class _MainShellState extends State<MainShell> {
   final int _friendRequests = 3;
   final int _notifications = 12;
 
-  final List<Widget> _pages = const [
-    HomeScreen(),
-    FriendsScreen(),
-    SearchScreen(),
-    ReelsScreen(),
-    ProfileScreen(),
-  ];
-
   Widget _buildBird(int itemCount) {
     const scale = 0.9;
 
@@ -131,14 +126,18 @@ class _MainShellState extends State<MainShell> {
       bottom: 0,
       child: ValueListenableBuilder<List<ChatModel>>(
         valueListenable: chatsNotifier,
-        builder: (context, chats, _) => ChatBird(
-          scale: scale,
-          unreadCount: unreadMessageCount(chats),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ChatListScreen()),
-          ),
-        ),
+        builder: (context, chats, _) {
+          return ChatBird(
+            scale: scale,
+            unreadCount: unreadMessageCount(chats),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ChatListScreen()),
+              );
+            },
+            );
+        },
       ),
     );
   }
@@ -184,7 +183,16 @@ class _MainShellState extends State<MainShell> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          IndexedStack(index: _index, children: _pages),
+          IndexedStack(
+            index: _index,
+            children: [
+              const HomeScreen(),
+              const FriendsScreen(),
+              const SearchScreen(),
+              ReelsScreen(isActive: _index == 3),
+              const ProfileScreen(),
+            ],
+          ),
           _buildBird(items.length),
         ],
       ),
@@ -196,7 +204,11 @@ class _MainShellState extends State<MainShell> {
           child: AppBottomNavBar(
             currentIndex: _index,
             items: items,
-            onTap: (i) => setState(() => _index = i),
+            onTap: (i) {
+              setState(() {
+                _index = i;
+              });
+            },
           ),
         ),
       ),

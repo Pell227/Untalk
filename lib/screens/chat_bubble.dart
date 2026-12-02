@@ -255,6 +255,20 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             icon: Icon(Icons.videocam_rounded, color: cs.primary),
           ),
         ],
+        // actions: [
+        //   IconButton(
+        //     tooltip: 'Call',
+        //     onPressed: () {
+        //     },
+        //     icon: Icon(Icons.call_rounded, color: cs.primary),
+        //   ),
+        //   IconButton(
+        //     tooltip: 'Video call',
+        //     onPressed: () {
+        //     },
+        //     icon: Icon(Icons.videocam_rounded, color: cs.primary),
+        //   ),
+        // ],
       ),
       body: Column(
         children: [

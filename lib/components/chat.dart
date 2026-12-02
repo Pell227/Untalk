@@ -19,9 +19,9 @@ class ChatListTile extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final primary = cs.primary;
-    final text = cs.onSurface; // main text
-    final subtext = cs.onSurface.withValues(alpha: 0.6); // preview, time
-    final faint = cs.onSurface.withValues(alpha: 0.45); // small icons
+    final text = cs.onSurface; 
+    final subtext = cs.onSurface.withValues(alpha: 0.6); 
+    final faint = cs.onSurface.withValues(alpha: 0.45); 
     final unread = chat.hasUnread;
 
     return Material(

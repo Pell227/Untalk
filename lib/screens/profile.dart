@@ -16,6 +16,7 @@ import '../services/user_service.dart';
 import '../utils/share_helper.dart';
 import '../utils/theme_controller.dart';
 import 'edit_profile.dart';
+import 'follow_list_screen.dart';
 
 typedef _Json = Map<String, dynamic>;
 
@@ -27,10 +28,10 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  static const String _defaultCover =
-      'https://static.wikitide.net/projectsekaiwiki/thumb/2/24/Kanade_56_trained_art.png/657px-Kanade_56_trained_art.png';
+  static const String _defaultCover = 'https://www.ledr.com/colours/white.htm';
+
   static const String _defaultAvatar =
-      'https://i.pinimg.com/736x/5a/27/63/5a2763acb129c48d154227267e0e3281.jpg';
+      'https://i.pinimg.com/1200x/2c/47/d5/2c47d5dd5b532f83bb55c4cd6f5bd1ef.jpg';
 
   final _userService = UserService();
   final _mediaFirestoreService = MediaFirestoreService();
@@ -44,8 +45,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _ensureStreams(String uid) {
     if (_streamUid == uid) return;
+
     _streamUid = uid;
     _profileStream = _userService.watchUser(uid);
+
     _postsStream = FirebaseFirestore.instance
         .collection('posts')
         .where('authorId', isEqualTo: uid)
@@ -59,29 +62,142 @@ class _ProfileScreenState extends State<ProfileScreen> {
       source: ImageSource.gallery,
       imageQuality: 85,
     );
+
     if (picked == null || !mounted) return;
 
     setState(() => _isUploadingPost = true);
+
     try {
       await _mediaFirestoreService.createPostImage(
         imageFile: File(picked.path),
         authorId: uid,
       );
+
       if (!mounted) return;
+
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Foto berhasil diunggah!')));
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Gagal mengunggah foto: $e')));
     } finally {
-      if (mounted) setState(() => _isUploadingPost = false);
+      if (mounted) {
+        setState(() => _isUploadingPost = false);
+      }
     }
   }
 
-  String _formatDateId(DateTime? dt) {
-    if (dt == null) return 'Baru saja';
+  Future<void> _handleDeletePost(String postId) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus Post'),
+        content: const Text('Apakah kamu yakin ingin menghapus postingan ini?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldDelete != true || !mounted) return;
+
+    try {
+      await FirebaseFirestore.instance.collection('posts').doc(postId).delete();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Postingan berhasil dihapus.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal menghapus postingan: $e')));
+    }
+  }
+
+  List<String> _extractPostImageUrls(_Json data) {
+    final urls = <String>[];
+
+    final singleUrl = (data['imageUrl'] as String?)?.trim() ?? '';
+
+    if (singleUrl.isNotEmpty) {
+      urls.add(singleUrl);
+    }
+
+    final listUrls = data['imageUrls'];
+
+    if (listUrls is List) {
+      for (final item in listUrls) {
+        if (item is String) {
+          final clean = item.trim();
+
+          if (clean.isNotEmpty && !urls.contains(clean)) {
+            urls.add(clean);
+          }
+        }
+      }
+    }
+
+    final mediaList = data['media'];
+
+    if (mediaList is List) {
+      for (final item in mediaList) {
+        if (item is Map) {
+          final type = (item['type'] as String?) ?? 'image';
+          final clean = ((item['url'] as String?) ?? '').trim();
+
+          if (type == 'image' && clean.isNotEmpty && !urls.contains(clean)) {
+            urls.add(clean);
+          }
+        }
+      }
+    }
+
+    return urls;
+  }
+
+  String _extractPostCaption(_Json data) {
+    final caption = (data['caption'] as String?)?.trim() ?? '';
+
+    if (caption.isNotEmpty) return caption;
+
+    return (data['content'] as String?)?.trim() ?? '';
+  }
+
+  DateTime _extractCreatedAt(_Json data) {
+    final raw = data['createdAt'];
+
+    if (raw is Timestamp) return raw.toDate();
+    if (raw is DateTime) return raw;
+
+    if (raw is String) {
+      final parsed = DateTime.tryParse(raw);
+
+      if (parsed != null) return parsed;
+    }
+
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  String _formatDateId(DateTime dt) {
+    if (dt.millisecondsSinceEpoch == 0) {
+      return 'Baru saja';
+    }
+
     const months = [
       'Januari',
       'Februari',
@@ -96,8 +212,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       'November',
       'Desember',
     ];
-    final m = (dt.month >= 1 && dt.month <= 12) ? months[dt.month - 1] : '';
-    return '${dt.day} $m ${dt.year}';
+
+    final month = months[dt.month - 1];
+
+    return '${dt.day} $month ${dt.year}';
   }
 
   @override
@@ -106,7 +224,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final onSurface = theme.colorScheme.onSurface;
     final cardColor = theme.cardColor;
+
     final placeholderColor = isDark ? Colors.grey[800]! : Colors.grey[300]!;
+
     final currentUser = FirebaseAuth.instance.currentUser;
 
     if (currentUser == null) {
@@ -123,6 +243,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (snapshot.hasError) {
           debugPrint('PROFILE STREAM ERROR: ${snapshot.error}');
         }
+
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
           return const Scaffold(
@@ -131,17 +252,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }
 
         final profile = snapshot.data;
+
         final displayName = (profile?.name.isNotEmpty ?? false)
             ? profile!.name
             : (currentUser.displayName ??
                   currentUser.email?.split('@').first ??
                   'Pengguna UNTALK');
+
         final altName = profile?.altName ?? '';
         final bio = profile?.bio ?? '';
+
         final coverUrl =
             (profile?.coverUrl != null && profile!.coverUrl!.isNotEmpty)
             ? profile.coverUrl!
             : _defaultCover;
+
         final photoUrl =
             (profile?.photoUrl != null && profile!.photoUrl!.isNotEmpty)
             ? profile.photoUrl!
@@ -260,7 +385,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         SizedBox(width: 8),
                         Text(
-                          'Pengaturan Akun & Logout',
+                          'Pengaturan',
                           style: TextStyle(
                             color: Color(0xFFAB1FCA),
                             fontWeight: FontWeight.w600,
@@ -278,14 +403,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ProfileHeader(
-                    displayName: displayName,
-                    altName: altName,
-                    bio: bio,
-                    coverUrl: coverUrl,
-                    photoUrl: photoUrl,
-                    placeholderColor: placeholderColor,
+                  // Profile Header dengan jumlah Posts dari Firestore.
+                  StreamBuilder<QuerySnapshot<_Json>>(
+                    stream: _postsStream,
+                    builder: (context, postsCountSnapshot) {
+                      final postsCount =
+                          postsCountSnapshot.data?.docs.length ?? 0;
+
+                      return ProfileHeader(
+                        uid: currentUser.uid,
+                        displayName: displayName,
+                        altName: altName,
+                        bio: bio,
+                        coverUrl: coverUrl,
+                        photoUrl: photoUrl,
+                        placeholderColor: placeholderColor,
+                        postsCount: postsCount,
+                        onFollowersTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => FollowListScreen(
+                                uid: currentUser.uid,
+                                type: FollowListType.followers,
+                              ),
+                            ),
+                          );
+                        },
+                        onFollowingTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => FollowListScreen(
+                                uid: currentUser.uid,
+                                type: FollowListType.following,
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
                   ),
+
                   const SizedBox(height: 20),
 
                   Padding(
@@ -369,6 +528,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ],
                     ),
                   ),
+
                   const SizedBox(height: 20),
 
                   StreamBuilder<QuerySnapshot<_Json>>(
@@ -377,38 +537,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       if (postsSnap.hasError) {
                         debugPrint('POSTS STREAM ERROR: ${postsSnap.error}');
                       }
+
                       final docs = postsSnap.data?.docs ?? [];
+
                       final sortedDocs = [...docs]
                         ..sort((a, b) {
-                          final tsA = a.data()['createdAt'];
-                          final tsB = b.data()['createdAt'];
-                          final dtA = tsA is Timestamp
-                              ? tsA.toDate()
-                              : DateTime.fromMillisecondsSinceEpoch(0);
-                          final dtB = tsB is Timestamp
-                              ? tsB.toDate()
-                              : DateTime.fromMillisecondsSinceEpoch(0);
+                          final dtA = _extractCreatedAt(a.data());
+                          final dtB = _extractCreatedAt(b.data());
                           return dtB.compareTo(dtA);
                         });
 
-                      final photoUrls = sortedDocs
-                          .map(
-                            (doc) => (doc.data()['imageUrl'] as String?) ?? '',
-                          )
-                          .where((url) => url.isNotEmpty)
-                          .toList();
+                      final photoUrls = <String>[];
 
-                      final latestPost = sortedDocs.isNotEmpty
-                          ? sortedDocs.first.data()
+                      for (final doc in sortedDocs) {
+                        for (final url in _extractPostImageUrls(doc.data())) {
+                          if (!photoUrls.contains(url)) {
+                            photoUrls.add(url);
+                          }
+                        }
+                      }
+
+                      final latestDoc = sortedDocs.isNotEmpty
+                          ? sortedDocs.first
                           : null;
-                      final latestImageUrl =
-                          (latestPost?['imageUrl'] as String?) ?? coverUrl;
-                      final latestCaption =
-                          (latestPost?['caption'] as String?) ?? '';
-                      final latestTs = latestPost?['createdAt'];
-                      final latestDateStr = _formatDateId(
-                        latestTs is Timestamp ? latestTs.toDate() : null,
-                      );
+
+                      final latestPost = latestDoc?.data();
+
+                      final latestImages = latestPost != null
+                          ? _extractPostImageUrls(latestPost)
+                          : const <String>[];
+
+                      final latestImageUrl = latestImages.isNotEmpty
+                          ? latestImages.first
+                          : '';
+
+                      final latestCaption = latestPost != null
+                          ? _extractPostCaption(latestPost)
+                          : '';
+
+                      final latestDateStr = latestPost != null
+                          ? _formatDateId(_extractCreatedAt(latestPost))
+                          : '';
 
                       return Column(
                         children: [
@@ -419,20 +588,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             onUploadTap: () =>
                                 _handleUploadNewPhoto(currentUser.uid),
                           ),
-                          const SizedBox(height: 12),
-                          ProfileLatestPostCard(
-                            displayName: displayName,
-                            dateText: latestDateStr,
-                            avatarUrl: photoUrl,
-                            imageUrl: latestImageUrl,
-                            caption: latestCaption,
-                            cardColor: cardColor,
-                            placeholderColor: placeholderColor,
-                          ),
+
+                          if (latestDoc != null && latestPost != null) ...[
+                            const SizedBox(height: 12),
+                            Stack(
+                              children: [
+                                ProfileLatestPostCard(
+                                  displayName: displayName,
+                                  dateText: latestDateStr,
+                                  avatarUrl: photoUrl,
+                                  imageUrl: latestImageUrl,
+                                  caption: latestCaption,
+                                  cardColor: cardColor,
+                                  placeholderColor: placeholderColor,
+                                ),
+                                Positioned(
+                                  top: 8,
+                                  right: 24,
+                                  child: PopupMenuButton<String>(
+                                    icon: Icon(
+                                      Icons.more_horiz,
+                                      color: onSurface,
+                                    ),
+                                    onSelected: (value) {
+                                      if (value == 'delete') {
+                                        _handleDeletePost(latestDoc.id);
+                                      }
+                                    },
+                                    itemBuilder: (context) => [
+                                      const PopupMenuItem<String>(
+                                        value: 'delete',
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.delete_outline,
+                                              color: Colors.red,
+                                              size: 20,
+                                            ),
+                                            SizedBox(width: 8),
+                                            Text(
+                                              'Hapus Post',
+                                              style: TextStyle(
+                                                color: Colors.red,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       );
                     },
                   ),
+
                   const SizedBox(height: 24),
                 ],
               ),

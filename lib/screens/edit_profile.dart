@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../components/gradient_button.dart';
+import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/media_firestore_service.dart';
 import '../services/user_service.dart';
@@ -18,6 +19,7 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _nameController = TextEditingController();
+  final _subnameController = TextEditingController();
   final _bioController = TextEditingController();
 
   final _passwordFormKey = GlobalKey<FormState>();
@@ -37,7 +39,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _obscureNew = true;
 
   File? _pickedAvatarFile;
+  File? _pickedCoverFile;
   String? _currentPhotoUrl;
+  String? _currentCoverUrl;
 
   bool get _isEmailPasswordUser {
     final user = FirebaseAuth.instance.currentUser;
@@ -70,8 +74,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _nameController.text = (model?.name.isNotEmpty ?? false)
           ? model!.name
           : fallbackName;
+      _subnameController.text = model?.altName ?? '';
       _bioController.text = model?.bio ?? '';
       _currentPhotoUrl = model?.photoUrl ?? user.photoURL;
+      _currentCoverUrl = model?.coverUrl;
     } catch (_) {
       if (!mounted) return;
       _nameController.text =
@@ -83,6 +89,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _pickAvatar() async {
+    if (_isSaving) return;
     final picked = await _picker.pickImage(
       source: ImageSource.gallery,
       imageQuality: 85,
@@ -94,9 +101,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     });
   }
 
+  Future<void> _pickCover() async {
+    if (_isSaving) return;
+    final picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (picked == null || !mounted) return;
+
+    setState(() {
+      _pickedCoverFile = File(picked.path);
+    });
+  }
+
   @override
   void dispose() {
     _nameController.dispose();
+    _subnameController.dispose();
     _bioController.dispose();
     _currentPasswordController.dispose();
     _newPasswordController.dispose();
@@ -109,6 +130,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (user == null) return;
 
     final name = _nameController.text.trim();
+    final subname = _subnameController.text.trim();
     final bio = _bioController.text.trim();
 
     if (name.isEmpty) {
@@ -121,6 +143,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _isSaving = true);
     try {
       String? uploadedPhotoUrl = _currentPhotoUrl;
+      String? uploadedCoverUrl = _currentCoverUrl;
 
       if (_pickedAvatarFile != null) {
         uploadedPhotoUrl = await _mediaFirestoreService.updateUserPhotoUrl(
@@ -129,11 +152,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         );
       }
 
-      await _userService.saveUserProfileFields(
+      if (_pickedCoverFile != null) {
+        uploadedCoverUrl = await _mediaFirestoreService.updateUserCoverUrl(
+          imageFile: _pickedCoverFile!,
+          uid: user.uid,
+        );
+      }
+
+      await _userService.updateProfile(
         uid: user.uid,
         name: name,
+        altName: subname,
         bio: bio,
         photoUrl: uploadedPhotoUrl,
+        coverUrl: uploadedCoverUrl,
       );
 
       if (user.displayName != name) {
@@ -193,6 +225,60 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  Widget _buildBoxField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    int maxLines = 1,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fillColor = isDark
+        ? const Color(0xFF1E1E1E)
+        : Colors.white.withValues(alpha: 0.92);
+    final borderColor = isDark
+        ? Colors.white24
+        : const Color(0xFFAB1FCA).withValues(alpha: 0.25);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: isDark ? Colors.white70 : Colors.black87,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          maxLines: maxLines,
+          decoration: InputDecoration(
+            hintText: hint,
+            filled: true,
+            fillColor: fillColor,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: borderColor),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(
+                color: Color(0xFFAB1FCA),
+                width: 1.5,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ImageProvider? avatarProvider;
@@ -200,6 +286,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       avatarProvider = FileImage(_pickedAvatarFile!);
     } else if (_currentPhotoUrl != null && _currentPhotoUrl!.isNotEmpty) {
       avatarProvider = NetworkImage(_currentPhotoUrl!);
+    }
+
+    ImageProvider? coverProvider;
+    if (_pickedCoverFile != null) {
+      coverProvider = FileImage(_pickedCoverFile!);
+    } else if (_currentCoverUrl != null && _currentCoverUrl!.isNotEmpty) {
+      coverProvider = NetworkImage(_currentCoverUrl!);
     }
 
     return Scaffold(
@@ -231,23 +324,36 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: Stack(
-                      children: [
-                        CircleAvatar(
-                          radius: 48,
-                          backgroundImage: avatarProvider,
-                          child: avatarProvider == null
-                              ? const Icon(Icons.person, size: 42)
-                              : null,
-                        ),
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: InkWell(
-                            onTap: _isSaving ? null : _pickAvatar,
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _pickCover,
+                    child: Container(
+                      height: 160,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: Colors.grey[300],
+                        borderRadius: BorderRadius.circular(16),
+                        image: coverProvider != null
+                            ? DecorationImage(
+                                image: coverProvider,
+                                fit: BoxFit.cover,
+                              )
+                            : null,
+                      ),
+                      child: Stack(
+                        children: [
+                          if (coverProvider == null)
+                            const Center(
+                              child: Text(
+                                'Ketuk untuk memilih foto cover',
+                                style: TextStyle(color: Colors.black54),
+                              ),
+                            ),
+                          Positioned(
+                            right: 10,
+                            bottom: 10,
                             child: Container(
-                              padding: const EdgeInsets.all(6),
+                              padding: const EdgeInsets.all(8),
                               decoration: const BoxDecoration(
                                 color: Color(0xFFAB1FCA),
                                 shape: BoxShape.circle,
@@ -259,22 +365,78 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _pickAvatar,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Stack(
+                            children: [
+                              CircleAvatar(
+                                radius: 42,
+                                backgroundColor: Colors.grey[200],
+                                backgroundImage: avatarProvider,
+                                child: avatarProvider == null
+                                    ? const Icon(Icons.person, size: 36)
+                                    : null,
+                              ),
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFAB1FCA),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.camera_alt,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(width: 12),
+                          const Text(
+                            'Ganti Foto Profil',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFAB1FCA),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 20),
-                  TextField(
+                  _buildBoxField(
                     controller: _nameController,
-                    decoration: const InputDecoration(labelText: 'Nama'),
+                    label: 'Nama',
+                    hint: 'Masukkan nama tampilan',
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
+                  const SizedBox(height: 14),
+                  _buildBoxField(
+                    controller: _subnameController,
+                    label: 'Subname / Nama Alternatif',
+                    hint: 'Masukkan nama alternatif',
+                  ),
+                  const SizedBox(height: 14),
+                  _buildBoxField(
                     controller: _bioController,
-                    decoration: const InputDecoration(labelText: 'Bio'),
+                    label: 'Bio',
+                    hint: 'Tulis bio singkatmu...',
                     maxLines: 3,
                   ),
-
                   if (_isEmailPasswordUser) ...[
                     const SizedBox(height: 32),
                     const Divider(),

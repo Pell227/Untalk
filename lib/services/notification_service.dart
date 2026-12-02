@@ -216,6 +216,52 @@ class NotificationService {
     });
   }
 
+  Future<void> syncFollow({
+    required String targetUid,
+    required bool isFollowing,
+  }) {
+    return _enqueue('follow', () async {
+      final user = _auth.currentUser;
+      if (user == null || targetUid.isEmpty || targetUid == user.uid) return;
+
+      final id = 'follow_${user.uid}';
+
+      if (isFollowing) {
+        await _send(
+          recipientId: targetUid,
+          id: id,
+          type: NotificationType.follow,
+          actorName: await _actorName(user),
+        );
+      } else {
+        await _notificationsRef(targetUid).doc(id).delete();
+      }
+    });
+  }
+
+  Future<String> _actorName(User user) async {
+    try {
+      final doc = await _firestore.collection('users').doc(user.uid).get();
+      final data = doc.data();
+      for (final key in const ['name', 'altName']) {
+        final value = data?[key];
+        if (value is String && value.trim().isNotEmpty) return value;
+      }
+    } catch (error) {
+      debugPrint('NotificationService: could not read the profile name: $error');
+    }
+
+    final displayName = user.displayName;
+    if (displayName != null && displayName.trim().isNotEmpty) {
+      return displayName;
+    }
+
+    final email = user.email;
+    if (email != null && email.contains('@')) return email.split('@').first;
+
+    return 'Someone';
+  }
+
   Future<void> _send({
     required String recipientId,
     required String id,

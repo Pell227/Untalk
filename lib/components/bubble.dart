@@ -13,7 +13,6 @@ class ChatBubble extends StatelessWidget {
   final bool showSenderName;
 
   final Widget? avatar;
-
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 

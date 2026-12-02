@@ -92,13 +92,11 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _goToNextScreen() async {
     if (!mounted) return;
 
-    // Pastikan Firebase selesai membaca sesi login tersimpan di perangkat
     final User? savedUser = FirebaseAuth.instance.currentUser ??
         await FirebaseAuth.instance.authStateChanges().first;
 
     if (!mounted) return;
-
-    // Jika masih ada sesi aktif (belum logout), langsung masuk ke Home (MainShell)
+    
     final Widget nextPage =
         savedUser != null ? const MainShell() : const WelcomeScreen();
 
