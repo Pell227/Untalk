@@ -21,6 +21,7 @@ import 'models/chat_model.dart';
 
 import 'utils/chat_utils.dart';
 import 'utils/theme_controller.dart';
+import '/screens/search_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -79,7 +80,7 @@ class _MainShellState extends State<MainShell> {
   final List<Widget> _pages = const [
     HomeScreen(),
     Center(child: Text('Friends')),
-    Center(child: Text('Search')),
+    SearchScreen(),
     ReelsScreen(),
     ProfileScreen(),
   ];
@@ -148,6 +149,23 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
+<<<<<<< HEAD
+=======
+    const NavItem(
+      icon: Icons.search_outlined,
+      activeIcon: Icons.search_rounded,
+      label: 'Search',
+      scanMotion: true,
+    );
+    NavItem(
+      // no const here
+      icon: Icons.movie_outlined,
+      activeIcon: Icons.movie_rounded,
+      label: 'Reels',
+      iconBuilder: (color, isActive) =>
+          ClapperboardIcon(color: color, filled: isActive, play: isActive),
+    );
+>>>>>>> 89c377ee4b865582502590176e9c7b697f72ef24
 
     return Scaffold(
       body: Stack(
