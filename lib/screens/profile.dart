@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:facebook/screens/settings_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -317,6 +318,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     shareProfile(displayName);
                   } else if (value == 'theme') {
                     toggleTheme();
+                  } else if (value == 'settings') {
+                    Navigator.push(
+                      context, 
+                      MaterialPageRoute(
+                        builder: (_) => const SettingsScreen(),
+                        ),
+                      );
                   } else if (value == 'account') {
                     AccountActionsWidget.show(context);
                   }
@@ -353,6 +361,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         const SizedBox(width: 8),
                         Text(isDark ? 'Light Mode' : 'Dark Mode'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'settings',
+                    child: Row(
+                      children: [
+                        Icon(Icons.settings_outlined),
+                        SizedBox(width: 8),
+                        Text('Settings'),
                       ],
                     ),
                   ),

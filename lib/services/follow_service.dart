@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
+import 'notification_service.dart';
 
 class FollowService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final NotificationService _notificationService = NotificationService();
 
   String get _currentUid {
     final user = _auth.currentUser;
@@ -59,7 +64,9 @@ class FollowService {
 
     final followerRef = targetUserRef.collection('followers').doc(uid);
 
-    await _firestore.runTransaction((transaction) async {
+    final nowFollowing = await _firestore.runTransaction<bool>((
+      transaction,
+    ) async {
       final followingDoc = await transaction.get(followingRef);
       final currentUserDoc = await transaction.get(currentUserRef);
       final followerDoc = await transaction.get(followerRef);
@@ -86,6 +93,8 @@ class FollowService {
           'following_creators': FieldValue.arrayRemove([targetUid]),
           'updated_at': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
+
+        return false;
       } else {
         transaction.set(followingRef, {
           'uid': targetUid,
@@ -101,8 +110,17 @@ class FollowService {
           'following_creators': FieldValue.arrayUnion([targetUid]),
           'updated_at': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
+
+        return true;
       }
     });
+
+    unawaited(
+      _notificationService.syncFollow(
+        targetUid: targetUid,
+        isFollowing: nowFollowing,
+      ),
+    );
 
     return getFollowedCreators();
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:facebook/screens/notification.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -10,6 +12,9 @@ import '../services/media_firestore_service.dart';
 import '../services/supabase_storage_service.dart';
 import '../widgets/posts/create_post_box.dart';
 import 'create_post_screen.dart';
+import './chat_list.dart';
+import '../services/notification_service.dart';
+import 'create_reels_screen.dart';
 import 'create_story_screen.dart';
 import 'edit_post_screen.dart';
 
@@ -29,6 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final MediaFirestoreService _mediaService = MediaFirestoreService();
   final SupabaseStorageService _storageService =
       SupabaseStorageService();
+  final NotificationService _notificationService = NotificationService();
 
   bool _isLoadingPosts = true;
 
@@ -485,6 +491,22 @@ class _HomeScreenState extends State<HomeScreen> {
       await _userLikedPosts.doc(post.id).delete();
       await _userSavedPosts.doc(post.id).delete();
 
+      unawaited(_notificationService.deleteForPost(post.id));
+
+      if (!mounted) return;
+      setState(() {
+        _posts.removeWhere((item) => item.id == post.id);
+      });
+
+      if (mediaUrls.isNotEmpty) {
+        try {
+          await _storageService.deleteMultipleMedia(mediaUrls.toList());
+        } catch (error) {
+          _showMessage(
+            'Post berhasil dihapus, tetapi sebagian media gagal dihapus dari Storage.',
+          );
+          return;
+        }
       if (mounted) {
         setState(() {
           _posts.removeWhere((item) => item.id == post.id);
@@ -558,6 +580,20 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       );
 
+      final isLikedNow = result['isLiked'] as bool? ?? false;
+
+      unawaited(
+        _notificationService.syncLike(
+          postId: post.id,
+          postOwnerId: post.userId,
+          isLiked: isLikedNow,
+          actorName: _currentUserName,
+        ),
+      );
+
+      if (!mounted) return;
+      final syncedCount =
+          (result['likeCount'] as num?)?.toInt() ?? post.likeCount;
       if (!mounted) return;
 
       setState(() {
@@ -677,6 +713,59 @@ class _HomeScreenState extends State<HomeScreen> {
               Icons.notifications_none,
               color: Colors.black,
             ),
+            title: isDark
+                ? const Text(
+                    'Untalk',
+                    style: TextStyle(
+                      fontSize: 27,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  )
+                : ShaderMask(
+                    shaderCallback: (bounds) {
+                      return const LinearGradient(
+                        colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                      ).createShader(bounds);
+                    },
+                    child: const Text(
+                      'Untalk',
+                      style: TextStyle(
+                        fontSize: 27,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+            actions: [
+              IconButton(
+                onPressed: () {
+                  Navigator.push<void>(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NotificationsScreen(),
+                    ),
+                  );
+                },
+                icon: Icon(Icons.notifications_none, color: textColor),
+                tooltip: 'Notifikasi',
+              ),
+              IconButton(
+                onPressed: () {
+                  Navigator.push<void>(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ChatListScreen(),
+                    ),
+                  );
+                },
+                icon: Icon(Icons.chat_bubble_outline, color: textColor),
+                tooltip: 'Chat',
+              ),
+              const SizedBox(width: 8),
+            ],
           ),
         ],
       ),
