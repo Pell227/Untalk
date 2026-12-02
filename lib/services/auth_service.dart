@@ -1,13 +1,18 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+
+import 'user_service.dart';
+
+typedef _Account = Map<String, String>;
 
 class AuthService {
   final _auth = FirebaseAuth.instance;
 
-  static final List _recentAccounts = [];
+  static final List<_Account> _recentAccounts = [];
 
   Stream<User?> get authState => _auth.authStateChanges();
   User? get currentUser => _auth.currentUser;
-  List get recentAccounts => List.unmodifiable(_recentAccounts);
+  List<_Account> get recentAccounts => List.unmodifiable(_recentAccounts);
 
   void saveCurrentAccountToHistory() {
     final user = _auth.currentUser;
@@ -25,12 +30,32 @@ class AuthService {
     });
   }
 
-  Future<UserCredential> register(String email, String password) async {
+  Future<void> _onSignedIn() async {
+    saveCurrentAccountToHistory();
+
+    final user = _auth.currentUser;
+    if (user == null) return;
+
+    try {
+      await UserService().createIfMissing(user);
+    } catch (e) {
+      debugPrint('CREATE USER DOC ERROR: $e');
+    }
+  }
+
+  Future<UserCredential> register(
+    String email,
+    String password, {
+    String? name,
+  }) async {
     final cred = await _auth.createUserWithEmailAndPassword(
       email: email,
       password: password,
     );
-    saveCurrentAccountToHistory();
+    if (name != null && name.trim().isNotEmpty) {
+      await cred.user?.updateDisplayName(name.trim());
+    }
+    await _onSignedIn();
     return cred;
   }
 
@@ -39,7 +64,7 @@ class AuthService {
       email: email,
       password: password,
     );
-    saveCurrentAccountToHistory();
+    await _onSignedIn();
     return cred;
   }
 
@@ -47,19 +72,19 @@ class AuthService {
     final provider = GoogleAuthProvider()
       ..setCustomParameters({'prompt': 'select_account'});
     final cred = await _auth.signInWithProvider(provider);
-    saveCurrentAccountToHistory();
+    await _onSignedIn();
     return cred;
   }
 
   Future<UserCredential> signInWithFacebook() async {
     final cred = await _auth.signInWithProvider(FacebookAuthProvider());
-    saveCurrentAccountToHistory();
+    await _onSignedIn();
     return cred;
   }
 
   Future<UserCredential> signInWithX() async {
     final cred = await _auth.signInWithProvider(TwitterAuthProvider());
-    saveCurrentAccountToHistory();
+    await _onSignedIn();
     return cred;
   }
 
