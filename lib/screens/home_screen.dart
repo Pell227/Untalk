@@ -1,3 +1,4 @@
+
 import 'package:facebook/screens/notification.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -34,15 +35,88 @@ class _HomeScreenState extends State<HomeScreen> {
 
   User? get _currentUser => _auth.currentUser;
 
-  String get _currentUserName {
-    final name = _currentUser?.displayName;
+  String _currentUserName = 'Pengguna';
+  String? _currentUserAvatar;
 
-    return name != null && name.trim().isNotEmpty
-        ? name
-        : 'Pengguna';
+  String _firstNonEmpty(
+    List<String?> values, {
+    String fallback = '',
+  }) {
+    for (final value in values) {
+      final cleanedValue = value?.trim();
+
+      if (cleanedValue != null && cleanedValue.isNotEmpty) {
+        return cleanedValue;
+      }
+    }
+
+    return fallback;
   }
 
-  String? get _currentUserAvatar => _currentUser?.photoURL;
+  Future<void> _loadCurrentUserProfile() async {
+    final user = _currentUser;
+
+    if (user == null) return;
+
+    try {
+      final snapshot = await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .get();
+
+      final data = snapshot.data() ?? {};
+
+      final username = data['username']?.toString();
+      final name = data['name']?.toString();
+      final displayName = data['displayName']?.toString();
+
+      final photoUrl = data['photoUrl']?.toString();
+      final avatarUrl = data['avatarUrl']?.toString();
+
+      final resolvedName = _firstNonEmpty(
+        [
+          username,
+          name,
+          displayName,
+          user.displayName,
+          user.email?.split('@').first,
+        ],
+        fallback: 'Pengguna',
+      );
+
+      final resolvedAvatar = _firstNonEmpty(
+        [
+          photoUrl,
+          avatarUrl,
+          user.photoURL,
+        ],
+      );
+
+      if (!mounted || _currentUser?.uid != user.uid) return;
+
+      setState(() {
+        _currentUserName = resolvedName;
+        _currentUserAvatar =
+            resolvedAvatar.isEmpty ? null : resolvedAvatar;
+      });
+    } catch (error) {
+      debugPrint('Gagal mengambil profil pengguna: $error');
+
+      if (!mounted) return;
+
+      setState(() {
+        _currentUserName = _firstNonEmpty(
+          [
+            user.displayName,
+            user.email?.split('@').first,
+          ],
+          fallback: 'Pengguna',
+        );
+
+        _currentUserAvatar = user.photoURL;
+      });
+    }
+  }
 
   CollectionReference<Map<String, dynamic>> get _userLikedPosts {
     return _firestore
@@ -61,6 +135,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _loadCurrentUserProfile();
     _loadPosts();
   }
 
@@ -71,6 +146,10 @@ class _HomeScreenState extends State<HomeScreen> {
       _showMessage('Silakan login terlebih dahulu.');
       return;
     }
+
+    await _loadCurrentUserProfile();
+
+    if (!mounted) return;
 
     await Navigator.push(
       context,
@@ -310,6 +389,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     try {
+      await _loadCurrentUserProfile();
+
+      if (!mounted) return;
+
       final List<Map<String, String>> uploadedMedia =
           mediaPaths.isEmpty
               ? []
