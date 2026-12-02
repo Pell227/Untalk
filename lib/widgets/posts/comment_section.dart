@@ -24,6 +24,11 @@ class _CommentSectionState extends State<CommentSection> {
   final CommentService _commentService = CommentService();
   bool _isSending = false;
 
+  static const List<Color> gradientColors = [
+    Color(0xFFAB1FCA),
+    Color(0xFFF87572),
+  ];
+
   Future<void> _addComment() async {
     final text = _commentController.text.trim();
 
@@ -280,11 +285,24 @@ class _CommentSectionState extends State<CommentSection> {
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    Color(0xFFAB1FCA),
+                                  ),
                                 ),
                               )
-                            : const Icon(
-                                Icons.send,
-                                color: Color(0xFF1877F2),
+                            : ShaderMask(
+                                shaderCallback: (bounds) {
+                                  return const LinearGradient(
+                                    colors: gradientColors,
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                  ).createShader(bounds);
+                                },
+                                child: const Icon(
+                                  Icons.send,
+                                  color: Colors.white,
+                                  size: 27,
+                                ),
                               ),
                       ),
                     ],

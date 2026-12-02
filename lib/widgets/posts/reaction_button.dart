@@ -22,7 +22,7 @@ class ReactionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const activeColor = Color(0xFFE53965);
-    const saveColor = Color(0xFF1877F2);
+    const saveColor = Color(0xFFFFC107);
 
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeNotifier,

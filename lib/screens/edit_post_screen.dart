@@ -37,6 +37,11 @@ class _EditPostScreenState extends State<EditPostScreen> {
   bool _isPickingMedia = false;
   bool _isSaving = false;
 
+  static const List<Color> _gradientColors = [
+    Color(0xFFAB1FCA),
+    Color(0xFFF87572),
+  ];
+
   bool get _canSave =>
       !_isPickingMedia &&
       !_isSaving &&
@@ -353,6 +358,42 @@ class _EditPostScreenState extends State<EditPostScreen> {
     );
   }
 
+  Widget _buildGradientButton({
+    required Widget child,
+    required VoidCallback? onPressed,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: onPressed == null
+              ? null
+              : const LinearGradient(
+                  colors: _gradientColors,
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+          color: onPressed == null ? Colors.grey.shade300 : null,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: ElevatedButton(
+          onPressed: onPressed,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.transparent,
+            disabledBackgroundColor: Colors.transparent,
+            shadowColor: Colors.transparent,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -435,20 +476,20 @@ class _EditPostScreenState extends State<EditPostScreen> {
                           : _pickMedia,
                       icon: const Icon(
                         Icons.add_photo_alternate_outlined,
-                        color: Color(0xFF1877F2),
+                        color: Color(0xFFAB1FCA),
                       ),
                       label: const Text(
                         'Add Photos / Videos',
                         style: TextStyle(
-                          color: Color(0xFF1877F2),
+                          color: Color(0xFFAB1FCA),
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
                           vertical: 13,
                         ),
-                        side: BorderSide(
-                          color: Colors.grey.shade300,
+                        side: const BorderSide(
+                          color: Color(0xFFAB1FCA),
                         ),
                       ),
                     ),
@@ -456,7 +497,7 @@ class _EditPostScreenState extends State<EditPostScreen> {
                   const SizedBox(height: 10),
                   if (_isSaving || _isPickingMedia) ...[
                     const LinearProgressIndicator(
-                      color: Color(0xFF1877F2),
+                      color: Color(0xFFAB1FCA),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -470,27 +511,13 @@ class _EditPostScreenState extends State<EditPostScreen> {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _canSave ? _savePost : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1877F2),
-                        disabledBackgroundColor: Colors.grey.shade300,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 14,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: const Text(
-                        'Save Changes',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
+                  _buildGradientButton(
+                    onPressed: _canSave ? _savePost : null,
+                    child: const Text(
+                      'Save Changes',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),

@@ -24,6 +24,9 @@ class CreatePostScreen extends StatefulWidget {
 }
 
 class _CreatePostScreenState extends State<CreatePostScreen> {
+  static const Color _gradientStart = Color(0xFFAB1FCA);
+  static const Color _gradientEnd = Color(0xFFF87572);
+
   final TextEditingController _captionController =
       TextEditingController();
 
@@ -144,7 +147,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   Widget _buildAvatar() {
     return CircleAvatar(
       radius: 23,
-      backgroundColor: const Color(0xFF1877F2),
+      backgroundColor: _gradientStart,
       backgroundImage:
           widget.avatarUrl != null &&
                   widget.avatarUrl!.isNotEmpty
@@ -290,6 +293,49 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     );
   }
 
+  Widget _buildPostButton() {
+    return SizedBox(
+      width: double.infinity,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: _canPost
+              ? const LinearGradient(
+                  colors: [
+                    _gradientStart,
+                    _gradientEnd,
+                  ],
+                )
+              : null,
+          color: _canPost ? null : Colors.grey.shade300,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: ElevatedButton(
+          onPressed: _canPost ? _submitPost : null,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.transparent,
+            disabledBackgroundColor: Colors.transparent,
+            shadowColor: Colors.transparent,
+            foregroundColor: Colors.white,
+            disabledForegroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(
+              vertical: 14,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          child: const Text(
+            'Post',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -381,20 +427,20 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                               : _pickMedia,
                       icon: const Icon(
                         Icons.add_photo_alternate_outlined,
-                        color: Color(0xFF1877F2),
+                        color: _gradientStart,
                       ),
                       label: const Text(
                         'Add Photos / Videos',
                         style: TextStyle(
-                          color: Color(0xFF1877F2),
+                          color: _gradientStart,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
                           vertical: 13,
                         ),
-                        side: BorderSide(
-                          color: Colors.grey.shade300,
+                        side: const BorderSide(
+                          color: _gradientStart,
                         ),
                       ),
                     ),
@@ -402,7 +448,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                   const SizedBox(height: 10),
                   if (_isUploading || _isPickingMedia) ...[
                     const LinearProgressIndicator(
-                      color: Color(0xFF1877F2),
+                      color: _gradientStart,
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -416,34 +462,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed:
-                          _canPost ? _submitPost : null,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor:
-                            const Color(0xFF1877F2),
-                        disabledBackgroundColor:
-                            Colors.grey.shade300,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 14,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: const Text(
-                        'Post',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
+                  _buildPostButton(),
                 ],
               ),
             ),

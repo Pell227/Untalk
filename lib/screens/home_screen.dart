@@ -565,13 +565,16 @@ class _HomeScreenState extends State<HomeScreen> {
           tooltip: 'Buat konten',
         ),
         title: ShaderMask(
-          shaderCallback: (bounds) => const LinearGradient(
-            colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ).createShader(bounds),
+          shaderCallback: (bounds) {
+            return const LinearGradient(
+              colors: [
+                Color(0xFFAB1FCA),
+                Color(0xFFF87572),
+              ],
+            ).createShader(bounds);
+          },
           child: const Text(
-            'Untalk',
+            'UNTALK',
             style: TextStyle(
               fontSize: 27,
               fontWeight: FontWeight.bold,
