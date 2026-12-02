@@ -10,11 +10,13 @@ import 'login_screen.dart';
 class VerificationScreen extends StatefulWidget {
   final String email;
   final bool isFromRegister;
+  final bool isSwitchAccount;
 
   const VerificationScreen({
     super.key,
     required this.email,
     this.isFromRegister = true,
+    this.isSwitchAccount = false,
   });
 
   @override
@@ -267,7 +269,10 @@ class _VerificationScreenState extends State<VerificationScreen> {
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const LoginScreen(playIntro: false),
+                  builder: (_) => LoginScreen(
+                    playIntro: false,
+                    isSwitchAccount: widget.isSwitchAccount,
+                  ),
                 ),
               );
             }
@@ -360,6 +365,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
               ),
               const SizedBox(height: 14),
 
+              // Kotak Informasi Cek Email / Inbox / Spam
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -417,6 +423,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
               ),
               const SizedBox(height: 12),
 
+              // Tombol Sekali Klik Tempel Kode dari Clipboard
               Center(
                 child: TextButton.icon(
                   onPressed: _pasteFromClipboard,
@@ -436,6 +443,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                 ),
               ),
 
+              // Kotak Peringatan Merah di Tengah Layar
               if (_errorMessage != null) ...[
                 const SizedBox(height: 10),
                 Container(
@@ -478,6 +486,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
 
               const SizedBox(height: 18),
 
+              // Tombol Pill Gradasi Verifikasi
               Container(
                 height: 52,
                 decoration: BoxDecoration(
@@ -517,6 +526,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
               ),
               const SizedBox(height: 22),
 
+              // Kirim Ulang Kode ke Email
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

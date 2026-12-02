@@ -9,8 +9,13 @@ import '../forgot_password.dart';
 
 class LoginScreen extends StatefulWidget {
   final bool playIntro;
+  final bool isSwitchAccount;
 
-  const LoginScreen({super.key, this.playIntro = true});
+  const LoginScreen({
+    super.key,
+    this.playIntro = true,
+    this.isSwitchAccount = false,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -79,6 +84,7 @@ class _LoginScreenState extends State<LoginScreen>
             builder: (_) => VerificationScreen(
               email: email,
               isFromRegister: false,
+              isSwitchAccount: widget.isSwitchAccount,
             ),
           ),
         );
@@ -189,7 +195,6 @@ class _LoginScreenState extends State<LoginScreen>
   Widget build(BuildContext context) {
     final bool hasError = _errorMessage != null;
 
-    // Panel form dipisah agar tidak ikut di-rebuild setiap frame animasi
     final Widget formPanel = Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 28, 24, 44),
@@ -211,10 +216,10 @@ class _LoginScreenState extends State<LoginScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Masuk ke Akun',
+            Text(
+              widget.isSwitchAccount ? 'Ganti Akun' : 'Masuk ke Akun',
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
                 color: Colors.black,
@@ -222,7 +227,9 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 6),
             Text(
-              'Masukkan email dan kata sandi untuk melanjutkan',
+              widget.isSwitchAccount
+                  ? 'Masuk ke akun lain atau tekan kembali untuk batal'
+                  : 'Masukkan email dan kata sandi untuk melanjutkan',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
@@ -392,6 +399,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 10),
 
+            // Remember Me & Forgot Password
             Row(
               children: [
                 SizedBox(
@@ -441,6 +449,7 @@ class _LoginScreenState extends State<LoginScreen>
               ],
             ),
 
+            // Kotak Peringatan Merah
             if (_errorMessage != null) ...[
               const SizedBox(height: 16),
               Container(
@@ -483,6 +492,7 @@ class _LoginScreenState extends State<LoginScreen>
 
             const SizedBox(height: 20),
 
+            // Tombol Pill Gradasi UNTALK
             Container(
               height: 52,
               decoration: BoxDecoration(
@@ -531,6 +541,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 20),
 
+            // Divider "atau"
             Row(
               children: [
                 Expanded(
@@ -553,6 +564,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 18),
 
+            // Tombol Sosmed Pill (Google & Facebook)
             Row(
               children: [
                 _buildSocialPill(
@@ -581,6 +593,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 22),
 
+            // Footer Belum Punya Akun
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -644,8 +657,32 @@ class _LoginScreenState extends State<LoginScreen>
                         return Column(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            SizedBox(height: 24.0 + (12.0 * t)),
+                            if (widget.isSwitchAccount)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 12,
+                                    top: 6,
+                                  ),
+                                  child: IconButton(
+                                    onPressed: () => Navigator.pop(context),
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: Colors.white
+                                          .withValues(alpha: 0.85),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.arrow_back_ios_new_rounded,
+                                      color: Colors.black87,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else
+                              SizedBox(height: 24.0 + (12.0 * t)),
 
+                            // Logo Tulisan UNTALK
                             ShaderMask(
                               blendMode: BlendMode.srcIn,
                               shaderCallback: (bounds) => const LinearGradient(
