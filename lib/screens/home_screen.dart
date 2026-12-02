@@ -29,21 +29,18 @@ class _HomeScreenState extends State<HomeScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  // Menyimpan beberapa foto yang dipilih
   final List<String> _selectedImagePaths = [];
 
   bool _isPickingPhoto = false;
   bool _isUploading = false;
   bool _isLoadingPosts = true;
 
-  // Batas aman total ukuran Base64 dalam satu dokumen Firestore
   static const int _maxTotalImageSize = 850000;
 
   User? get _currentUser => _auth.currentUser;
 
   String get _currentUserName {
     final name = _currentUser?.displayName;
-
     return name != null && name.trim().isNotEmpty ? name : 'Pengguna';
   }
 
@@ -67,6 +64,106 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadPosts();
+  }
+
+  // Menu untuk membuat konten
+  void _showCreateMenu() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(20),
+        ),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Buat Konten',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFE8F0FE),
+                  child: Icon(
+                    Icons.grid_on,
+                    color: Color(0xFF1877F2),
+                  ),
+                ),
+                title: const Text(
+                  'Post',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text('Bagikan foto dan cerita kamu'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showMessage('Buat postingan melalui kolom What\'s on your mind.');
+                },
+              ),
+
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFE8F5E9),
+                  child: Icon(
+                    Icons.add_photo_alternate,
+                    color: Color(0xFF45BD62),
+                  ),
+                ),
+                title: const Text(
+                  'Story',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text('Bagikan momen selama 24 jam'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showMessage('Fitur pembuatan Story akan ditambahkan.');
+                },
+              ),
+
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFFCE8EC),
+                  child: Icon(
+                    Icons.video_library,
+                    color: Color(0xFFF3425F),
+                  ),
+                ),
+                title: const Text(
+                  'Reel',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text('Bagikan video pendek'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showMessage('Fitur Reel akan ditambahkan.');
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   // Mengambil postingan beserta status Like dan Save pengguna
@@ -114,7 +211,6 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
 
       setState(() => _isLoadingPosts = false);
-
       _showMessage('Gagal mengambil postingan: $error');
     }
   }
@@ -157,13 +253,10 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final List<String> imagesBase64 = [];
 
-      // Kompres semua foto satu per satu
       for (final imagePath in imagePaths) {
         final base64Image = await _convertImageToBase64(imagePath);
-
         imagesBase64.add(base64Image);
 
-        // Periksa total ukuran seluruh foto
         final totalSize = imagesBase64.fold<int>(
           0,
           (total, image) => total + image.length,
@@ -247,7 +340,6 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     } catch (error) {
       if (!mounted) return;
-
       _showMessage('Gagal memilih foto: $error');
     } finally {
       if (mounted) {
@@ -265,7 +357,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  // Like dan Unlike dengan penyimpanan Firestore
+  // Like dan Unlike
   Future<void> _toggleLike(PostModel post) async {
     final user = _currentUser;
 
@@ -293,22 +385,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
         if (likedSnapshot.exists) {
           transaction.delete(likedRef);
-
           transaction.update(postRef, {
             'likeCount': currentCount > 0 ? currentCount - 1 : 0,
           });
-
           return false;
         } else {
           transaction.set(likedRef, {
             'postId': post.id,
             'createdAt': FieldValue.serverTimestamp(),
           });
-
           transaction.update(postRef, {
             'likeCount': currentCount + 1,
           });
-
           return true;
         }
       });
@@ -317,7 +405,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
       setState(() {
         final index = _posts.indexWhere((item) => item.id == post.id);
-
         if (index == -1) return;
 
         final current = _posts[index];
@@ -334,7 +421,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Save dan Unsave dengan penyimpanan Firestore
+  // Save dan Unsave
   Future<void> _toggleSave(PostModel post) async {
     final user = _currentUser;
 
@@ -359,7 +446,6 @@ class _HomeScreenState extends State<HomeScreen> {
             'postId': post.id,
             'createdAt': FieldValue.serverTimestamp(),
           });
-
           return true;
         }
       });
@@ -368,7 +454,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
       setState(() {
         final index = _posts.indexWhere((item) => item.id == post.id);
-
         if (index == -1) return;
 
         _posts[index] = _posts[index].copyWith(
@@ -393,6 +478,19 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        centerTitle: true,
+
+        // Tombol tambah di sebelah kiri
+        leading: IconButton(
+          onPressed: _showCreateMenu,
+          icon: const Icon(
+            Icons.add,
+            color: Colors.black,
+            size: 30,
+          ),
+          tooltip: 'Buat konten',
+        ),
+
         title: const Text(
           'Untalk',
           style: TextStyle(
@@ -401,6 +499,7 @@ class _HomeScreenState extends State<HomeScreen> {
             color: Colors.black,
           ),
         ),
+
         actions: [
           IconButton(
             onPressed: () {
