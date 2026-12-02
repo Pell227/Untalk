@@ -8,9 +8,9 @@ class PostModel {
   final String? avatarUrl;
   final String content;
 
-  // Foto lokal dan foto Base64
+  // Foto lokal dan daftar foto Base64
   final String? imagePath;
-  final String? imageBase64;
+  final List<String> imagesBase64;
 
   final DateTime createdAt;
   final int likeCount;
@@ -24,12 +24,16 @@ class PostModel {
     this.avatarUrl,
     required this.content,
     this.imagePath,
-    this.imageBase64,
+    List<String>? imagesBase64,
+    String? imageBase64,
     required this.createdAt,
     this.likeCount = 0,
     this.isLiked = false,
     this.isSaved = false,
-  });
+  }) : imagesBase64 = imagesBase64 ??
+            (imageBase64 != null && imageBase64.isNotEmpty
+                ? [imageBase64]
+                : []);
 
   // Mengubah data Firestore menjadi PostModel
   factory PostModel.fromMap(
@@ -40,13 +44,25 @@ class PostModel {
   }) {
     final timestamp = map['createdAt'];
 
+    // Mendukung format baru dan format postingan lama
+    List<String> images = [];
+
+    if (map['imagesBase64'] is List) {
+      images = (map['imagesBase64'] as List)
+          .whereType<String>()
+          .toList();
+    } else if (map['imageBase64'] is String &&
+        (map['imageBase64'] as String).isNotEmpty) {
+      images = [map['imageBase64'] as String];
+    }
+
     return PostModel(
       id: id,
       userId: map['userId'] as String? ?? '',
       userName: map['userName'] as String? ?? 'Pengguna',
       avatarUrl: map['avatarUrl'] as String?,
       content: map['content'] as String? ?? '',
-      imageBase64: map['imageBase64'] as String?,
+      imagesBase64: images,
       createdAt: timestamp is Timestamp
           ? timestamp.toDate()
           : timestamp is DateTime
@@ -65,7 +81,7 @@ class PostModel {
       'userName': userName,
       'avatarUrl': avatarUrl,
       'content': content,
-      'imageBase64': imageBase64,
+      'imagesBase64': imagesBase64,
       'createdAt': Timestamp.fromDate(createdAt),
       'likeCount': likeCount,
     };
@@ -76,7 +92,7 @@ class PostModel {
     bool? isLiked,
     bool? isSaved,
     int? likeCount,
-    String? imageBase64,
+    List<String>? imagesBase64,
   }) {
     return PostModel(
       id: id,
@@ -85,7 +101,7 @@ class PostModel {
       avatarUrl: avatarUrl,
       content: content,
       imagePath: imagePath,
-      imageBase64: imageBase64 ?? this.imageBase64,
+      imagesBase64: imagesBase64 ?? this.imagesBase64,
       createdAt: createdAt,
       likeCount: likeCount ?? this.likeCount,
       isLiked: isLiked ?? this.isLiked,

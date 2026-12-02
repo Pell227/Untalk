@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 
 import 'package:facebook/screens/chat_list.dart';
@@ -28,11 +29,15 @@ class _HomeScreenState extends State<HomeScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  String? _selectedImagePath;
+  // Menyimpan beberapa foto yang dipilih
+  final List<String> _selectedImagePaths = [];
 
   bool _isPickingPhoto = false;
   bool _isUploading = false;
   bool _isLoadingPosts = true;
+
+  // Batas aman total ukuran Base64 dalam satu dokumen Firestore
+  static const int _maxTotalImageSize = 850000;
 
   User? get _currentUser => _auth.currentUser;
 
@@ -84,7 +89,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ]);
 
         likedPostIds = results[0].docs.map((doc) => doc.id).toSet();
-
         savedPostIds = results[1].docs.map((doc) => doc.id).toSet();
       }
 
@@ -115,7 +119,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<String?> _convertImageToBase64(String imagePath) async {
+  // Mengompres satu foto menjadi Base64
+  Future<String> _convertImageToBase64(String imagePath) async {
     final compressedBytes = await FlutterImageCompress.compressWithFile(
       imagePath,
       minWidth: 800,
@@ -128,19 +133,14 @@ class _HomeScreenState extends State<HomeScreen> {
       throw Exception('Foto gagal dikompres.');
     }
 
-    final base64Image = base64Encode(compressedBytes);
-
-    if (base64Image.length > 850000) {
-      throw Exception(
-        'Ukuran foto masih terlalu besar. '
-        'Silakan pilih foto yang lebih kecil.',
-      );
-    }
-
-    return base64Image;
+    return base64Encode(compressedBytes);
   }
 
-  Future<void> _addPost(String content, String? imagePath) async {
+  // Membuat postingan dengan beberapa foto
+  Future<void> _addPost(
+    String content,
+    List<String> imagePaths,
+  ) async {
     final user = _currentUser;
 
     if (user == null) {
@@ -148,17 +148,33 @@ class _HomeScreenState extends State<HomeScreen> {
       throw Exception('Pengguna belum login.');
     }
 
-    if (content.trim().isEmpty && imagePath == null) {
+    if (content.trim().isEmpty && imagePaths.isEmpty) {
       return;
     }
 
     setState(() => _isUploading = true);
 
     try {
-      String? imageBase64;
+      final List<String> imagesBase64 = [];
 
-      if (imagePath != null) {
-        imageBase64 = await _convertImageToBase64(imagePath);
+      // Kompres semua foto satu per satu
+      for (final imagePath in imagePaths) {
+        final base64Image = await _convertImageToBase64(imagePath);
+
+        imagesBase64.add(base64Image);
+
+        // Periksa total ukuran seluruh foto
+        final totalSize = imagesBase64.fold<int>(
+          0,
+          (total, image) => total + image.length,
+        );
+
+        if (totalSize > _maxTotalImageSize) {
+          throw Exception(
+            'Total ukuran foto terlalu besar. '
+            'Kurangi jumlah foto atau pilih foto dengan ukuran lebih kecil.',
+          );
+        }
       }
 
       final post = PostModel(
@@ -167,11 +183,13 @@ class _HomeScreenState extends State<HomeScreen> {
         userName: _currentUserName,
         avatarUrl: _currentUserAvatar,
         content: content.trim(),
-        imageBase64: imageBase64,
+        imagesBase64: imagesBase64,
         createdAt: DateTime.now(),
       );
 
-      final document = await _firestore.collection('posts').add(post.toMap());
+      final document = await _firestore
+          .collection('posts')
+          .add(post.toMap());
 
       if (!mounted) return;
 
@@ -184,12 +202,12 @@ class _HomeScreenState extends State<HomeScreen> {
             userName: post.userName,
             avatarUrl: post.avatarUrl,
             content: post.content,
-            imageBase64: post.imageBase64,
+            imagesBase64: post.imagesBase64,
             createdAt: post.createdAt,
           ),
         );
 
-        _selectedImagePath = null;
+        _selectedImagePaths.clear();
       });
 
       _showMessage('Postingan berhasil dibagikan!');
@@ -205,21 +223,26 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Memilih foto dari galeri
+  // Memilih beberapa foto dari galeri
   Future<void> _pickPostImage() async {
+    if (_isPickingPhoto || _isUploading) return;
+
     setState(() => _isPickingPhoto = true);
 
     try {
-      final image = await _picker.pickImage(
-        source: ImageSource.gallery,
+      final images = await _picker.pickMultiImage(
         imageQuality: 85,
       );
 
       if (!mounted) return;
 
-      if (image != null) {
+      if (images.isNotEmpty) {
         setState(() {
-          _selectedImagePath = image.path;
+          for (final image in images) {
+            if (!_selectedImagePaths.contains(image.path)) {
+              _selectedImagePaths.add(image.path);
+            }
+          }
         });
       }
     } catch (error) {
@@ -233,6 +256,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  // Menghapus foto tertentu dari pilihan
+  void _removeSelectedPhoto(int index) {
+    if (index < 0 || index >= _selectedImagePaths.length) return;
+
+    setState(() {
+      _selectedImagePaths.removeAt(index);
+    });
+  }
+
   // Like dan Unlike dengan penyimpanan Firestore
   Future<void> _toggleLike(PostModel post) async {
     final user = _currentUser;
@@ -243,7 +275,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final postRef = _firestore.collection('posts').doc(post.id);
-
     final likedRef = _userLikedPosts.doc(post.id);
 
     try {
@@ -274,7 +305,9 @@ class _HomeScreenState extends State<HomeScreen> {
             'createdAt': FieldValue.serverTimestamp(),
           });
 
-          transaction.update(postRef, {'likeCount': currentCount + 1});
+          transaction.update(postRef, {
+            'likeCount': currentCount + 1,
+          });
 
           return true;
         }
@@ -338,7 +371,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
         if (index == -1) return;
 
-        _posts[index] = _posts[index].copyWith(isSaved: isSavedNow);
+        _posts[index] = _posts[index].copyWith(
+          isSaved: isSavedNow,
+        );
       });
     } catch (error) {
       _showMessage('Gagal memperbarui Save: $error');
@@ -371,19 +406,29 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const NotificationsScreen(),
+                ),
               );
             },
-            icon: const Icon(Icons.favorite_border, color: Colors.black),
+            icon: const Icon(
+              Icons.favorite_border,
+              color: Colors.black,
+            ),
           ),
           IconButton(
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const ChatListScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const ChatListScreen(),
+                ),
               );
             },
-            icon: const Icon(Icons.chat_bubble_outline, color: Colors.black),
+            icon: const Icon(
+              Icons.chat_bubble_outline,
+              color: Colors.black,
+            ),
           ),
           const SizedBox(width: 8),
         ],
@@ -393,26 +438,28 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           const Storybar(),
 
-          const Divider(height: 1, thickness: 0.5, color: Color(0xFFEEEEEE)),
+          const Divider(
+            height: 1,
+            thickness: 0.5,
+            color: Color(0xFFEEEEEE),
+          ),
 
           CreatePostBox(
             userName: _currentUserName,
             avatarUrl: _currentUserAvatar,
             onPost: _addPost,
             onPhotoTap: _pickPostImage,
-            selectedImagePath: _selectedImagePath,
-            onRemovePhoto: () {
-              setState(() {
-                _selectedImagePath = null;
-              });
-            },
+            selectedImagePaths: _selectedImagePaths,
+            onRemovePhoto: _removeSelectedPhoto,
             isPickingPhoto: _isPickingPhoto,
             isUploading: _isUploading,
           ),
 
           Expanded(
             child: _isLoadingPosts
-                ? const Center(child: CircularProgressIndicator())
+                ? const Center(
+                    child: CircularProgressIndicator(),
+                  )
                 : FeedList(
                     posts: _posts,
                     onLike: _toggleLike,

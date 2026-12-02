@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -31,6 +32,10 @@ class _PostCardState extends State<PostCard>
   late AnimationController _heartController;
   late Animation<double> _heartScale;
   late Animation<double> _heartOpacity;
+
+  final PageController _pageController = PageController();
+
+  int _currentImageIndex = 0;
 
   PostModel get post => widget.post;
 
@@ -116,6 +121,7 @@ class _PostCardState extends State<PostCard>
   @override
   void dispose() {
     _heartController.dispose();
+    _pageController.dispose();
     super.dispose();
   }
 
@@ -128,14 +134,8 @@ class _PostCardState extends State<PostCard>
     }
   }
 
-  // Mengubah Base64 menjadi bytes untuk ditampilkan
-  Uint8List? _getImageBytes() {
-    final imageBase64 = post.imageBase64;
-
-    if (imageBase64 == null || imageBase64.isEmpty) {
-      return null;
-    }
-
+  // Mengubah Base64 menjadi bytes
+  Uint8List? _getImageBytes(String imageBase64) {
     try {
       return base64Decode(imageBase64);
     } catch (_) {
@@ -143,14 +143,14 @@ class _PostCardState extends State<PostCard>
     }
   }
 
-  // Menampilkan foto postingan
-  Widget _buildPostImage() {
-    final imageBytes = _getImageBytes();
+  // Menampilkan satu foto
+  Widget _buildSingleImage(String imageBase64) {
+    final imageBytes = _getImageBytes(imageBase64);
 
     if (imageBytes == null) {
       return Container(
         width: double.infinity,
-        height: 220,
+        height: 300,
         color: Colors.grey.shade200,
         alignment: Alignment.center,
         child: const Icon(
@@ -168,17 +168,15 @@ class _PostCardState extends State<PostCard>
         children: [
           SizedBox(
             width: double.infinity,
+            height: 300,
             child: Image.memory(
               imageBytes,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) {
-                return const SizedBox(
-                  height: 220,
-                  child: Center(
-                    child: Icon(
-                      Icons.broken_image_outlined,
-                      size: 42,
-                    ),
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                return const Center(
+                  child: Icon(
+                    Icons.broken_image_outlined,
+                    size: 42,
                   ),
                 );
               },
@@ -215,14 +213,99 @@ class _PostCardState extends State<PostCard>
     );
   }
 
+  // Carousel untuk beberapa foto
+  Widget _buildPostImages() {
+    final images = post.imagesBase64;
+
+    if (images.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      children: [
+        Stack(
+          children: [
+            SizedBox(
+              height: 300,
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: images.length,
+                onPageChanged: (index) {
+                  setState(() {
+                    _currentImageIndex = index;
+                  });
+                },
+                itemBuilder: (context, index) {
+                  return _buildSingleImage(images[index]);
+                },
+              ),
+            ),
+
+            // Nomor foto
+            if (images.length > 1)
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${_currentImageIndex + 1}/${images.length}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+
+        // Indikator titik carousel
+        if (images.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(
+                images.length,
+                (index) {
+                  final isActive = index == _currentImageIndex;
+
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: isActive ? 8 : 6,
+                    height: isActive ? 8 : 6,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isActive
+                          ? const Color(0xFF1877F2)
+                          : Colors.grey.shade400,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final initial = post.userName.isEmpty
         ? 'U'
         : post.userName[0].toUpperCase();
 
-    final hasImage =
-        post.imageBase64 != null && post.imageBase64!.isNotEmpty;
+    final hasImage = post.imagesBase64.isNotEmpty;
 
     return Container(
       color: Colors.white,
@@ -238,29 +321,16 @@ class _PostCardState extends State<PostCard>
           ),
 
           // Foto postingan
-          if (hasImage) _buildPostImage(),
+          if (hasImage) _buildPostImages(),
 
-          // Caption tanpa foto
-          if (!hasImage && post.content.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-              child: Text(
-                post.content,
-                style: const TextStyle(fontSize: 15),
-              ),
-            ),
-
-          // Caption dengan foto
-          if (hasImage && post.content.isNotEmpty)
+          // Caption
+          if (post.content.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 14,
                 10,
                 14,
-                4,
+                8,
               ),
               child: Text(
                 post.content,

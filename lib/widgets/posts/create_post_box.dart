@@ -1,3 +1,4 @@
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -5,12 +6,17 @@ import 'package:flutter/material.dart';
 class CreatePostBox extends StatefulWidget {
   final String userName;
   final String? avatarUrl;
-  final Future<void> Function(String content, String? imagePath) onPost;
+
+  final Future<void> Function(
+    String content,
+    List<String> imagePaths,
+  ) onPost;
+
   final VoidCallback? onPhotoTap;
   final bool isPickingPhoto;
   final bool isUploading;
-  final String? selectedImagePath;
-  final VoidCallback? onRemovePhoto;
+  final List<String> selectedImagePaths;
+  final ValueChanged<int>? onRemovePhoto;
 
   const CreatePostBox({
     super.key,
@@ -20,7 +26,7 @@ class CreatePostBox extends StatefulWidget {
     this.onPhotoTap,
     this.isPickingPhoto = false,
     this.isUploading = false,
-    this.selectedImagePath,
+    this.selectedImagePaths = const [],
     this.onRemovePhoto,
   });
 
@@ -35,7 +41,7 @@ class _CreatePostBoxState extends State<CreatePostBox> {
       !widget.isUploading &&
       !widget.isPickingPhoto &&
       (_controller.text.trim().isNotEmpty ||
-          widget.selectedImagePath != null);
+          widget.selectedImagePaths.isNotEmpty);
 
   @override
   void dispose() {
@@ -47,10 +53,10 @@ class _CreatePostBoxState extends State<CreatePostBox> {
     if (!_canPost) return;
 
     final content = _controller.text.trim();
-    final imagePath = widget.selectedImagePath;
+    final imagePaths = List<String>.from(widget.selectedImagePaths);
 
     try {
-      await widget.onPost(content, imagePath);
+      await widget.onPost(content, imagePaths);
 
       if (!mounted) return;
 
@@ -105,6 +111,8 @@ class _CreatePostBoxState extends State<CreatePostBox> {
                       : null,
                 ),
                 const SizedBox(width: 10),
+
+                // Kolom caption
                 Expanded(
                   child: TextField(
                     controller: _controller,
@@ -128,86 +136,102 @@ class _CreatePostBoxState extends State<CreatePostBox> {
                     ),
                   ),
                 ),
-              ],
-            ),
 
-            if (widget.selectedImagePath != null) ...[
-              const SizedBox(height: 10),
-              Stack(
-                alignment: Alignment.topRight,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.file(
-                      File(widget.selectedImagePath!),
-                      width: double.infinity,
-                      height: 190,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          height: 190,
-                          width: double.infinity,
-                          color: Colors.grey.shade200,
-                          alignment: Alignment.center,
-                          child: const Text(
-                            'Gagal menampilkan foto',
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: widget.isUploading
-                        ? null
-                        : widget.onRemovePhoto,
-                    icon: const Icon(
-                      Icons.cancel,
-                      color: Colors.white,
-                    ),
-                    tooltip: 'Remove photo',
-                  ),
-                ],
-              ),
-            ],
+                const SizedBox(width: 4),
 
-            const SizedBox(height: 12),
-            const Divider(height: 1),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                TextButton.icon(
+                // Tombol Photo di samping caption
+                IconButton(
                   onPressed:
                       widget.isPickingPhoto || widget.isUploading
                           ? null
                           : widget.onPhotoTap,
-                  icon: const Icon(
-                    Icons.photo_library,
-                    color: Color(0xFF45BD62),
+                  tooltip: 'Pilih foto',
+                  icon: Icon(
+                    Icons.photo_library_outlined,
+                    color: Colors.grey.shade600,
+                    size: 27,
                   ),
-                  label: const Text('Photo'),
-                ),
-                TextButton.icon(
-                  onPressed: null,
-                  icon: const Icon(
-                    Icons.videocam,
-                    color: Color(0xFFF3425F),
-                  ),
-                  label: const Text('Live video'),
-                ),
-                TextButton.icon(
-                  onPressed: null,
-                  icon: const Icon(
-                    Icons.emoji_emotions,
-                    color: Color(0xFFF7B928),
-                  ),
-                  label: const Text('Feeling'),
                 ),
               ],
             ),
 
+            // Preview beberapa foto
+            if (widget.selectedImagePaths.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: List.generate(
+                  widget.selectedImagePaths.length,
+                  (index) {
+                    final imagePath =
+                        widget.selectedImagePaths[index];
+
+                    return SizedBox(
+                      width: 105,
+                      height: 105,
+                      child: Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.file(
+                              File(imagePath),
+                              width: 105,
+                              height: 105,
+                              fit: BoxFit.cover,
+                              errorBuilder:
+                                  (context, error, stackTrace) {
+                                return Container(
+                                  width: 105,
+                                  height: 105,
+                                  color: Colors.grey.shade200,
+                                  alignment: Alignment.center,
+                                  child: const Icon(
+                                    Icons.broken_image,
+                                    color: Colors.grey,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          Positioned(
+                            top: 2,
+                            right: 2,
+                            child: GestureDetector(
+                              onTap: widget.isUploading
+                                  ? null
+                                  : () => widget.onRemovePhoto
+                                      ?.call(index),
+                              child: const CircleAvatar(
+                                radius: 12,
+                                backgroundColor: Colors.black54,
+                                child: Icon(
+                                  Icons.close,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${widget.selectedImagePaths.length} foto dipilih',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ],
+
+            // Loading indicator
             if (widget.isPickingPhoto || widget.isUploading) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               const LinearProgressIndicator(),
               const SizedBox(height: 4),
               Text(
@@ -221,8 +245,9 @@ class _CreatePostBoxState extends State<CreatePostBox> {
               ),
             ],
 
+            // Tombol Post
             if (_canPost) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
