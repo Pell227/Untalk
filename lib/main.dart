@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -8,6 +7,7 @@ import 'components/navbar.dart';
 import 'components/navbar_anim.dart';
 import 'screens/profile.dart';
 import 'screens/home_screen.dart';
+import 'utils/theme_controller.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,16 +20,31 @@ class DemoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'UNTALK',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: const Color(0xFFAB1FCA),
-        useMaterial3: true,
-        scaffoldBackgroundColor: Colors.white,
-      ),
-      home: const SplashScreen(),
-      routes: {'/home': (context) => const MainShell()},
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (context, mode, _) {
+        return MaterialApp(
+          title: 'UNTALK',
+          debugShowCheckedModeBanner: false,
+          themeMode: mode,
+          theme: ThemeData(
+            colorSchemeSeed: const Color(0xFFAB1FCA),
+            useMaterial3: true,
+            brightness: Brightness.light,
+            scaffoldBackgroundColor: const Color(0xFFD1E3E1),
+            cardColor: Colors.white,
+          ),
+          darkTheme: ThemeData(
+            colorSchemeSeed: const Color(0xFFAB1FCA),
+            useMaterial3: true,
+            brightness: Brightness.dark,
+            scaffoldBackgroundColor: const Color(0xFF121212),
+            cardColor: const Color(0xFF1E1E1E),
+          ),
+          home: const SplashScreen(),
+          routes: {'/home': (context) => const MainShell()},
+        );
+      },
     );
   }
 }
@@ -89,13 +104,16 @@ class _MainShellState extends State<MainShell> {
 
     return Scaffold(
       body: IndexedStack(index: _index, children: _pages),
-      bottomNavigationBar: AnimatedNavTransitionOverlay(
-        currentIndex: _index,
-        itemCount: items.length,
-        child: AppBottomNavBar(
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: AnimatedNavTransitionOverlay(
           currentIndex: _index,
-          items: items,
-          onTap: (i) => setState(() => _index = i),
+          itemCount: items.length,
+          child: AppBottomNavBar(
+            currentIndex: _index,
+            items: items,
+            onTap: (i) => setState(() => _index = i),
+          ),
         ),
       ),
     );
