@@ -1,6 +1,7 @@
-
 import 'dart:convert';
 
+import 'package:facebook/screens/chat_list.dart';
+import 'package:facebook/screens/notification.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -316,7 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
           isLiked: isLikedNow,
           likeCount: isLikedNow
               ? current.likeCount + 1
-              : (current.likeCount - 1).clamp(0, 1 << 31),
+              : (current.likeCount - 1).clamp(0, 1 << 31).toInt(),
         );
       });
     } catch (error) {
@@ -394,14 +395,36 @@ class _HomeScreenState extends State<HomeScreen> {
             color: Colors.black,
           ),
         ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: Icon(
+        actions: [
+          IconButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const NotificationsScreen(),
+                ),
+              );
+            },
+            icon: const Icon(
               Icons.favorite_border,
               color: Colors.black,
             ),
           ),
+          IconButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ChatListScreen(),
+                ),
+              );
+            },
+            icon: const Icon(
+              Icons.chat_bubble_outline,
+              color: Colors.black,
+            ),
+          ),
+          const SizedBox(width: 8),
         ],
       ),
 

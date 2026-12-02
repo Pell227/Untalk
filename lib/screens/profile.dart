@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../components/account_actions_widget.dart';
 import '../utils/share_helper.dart';
+import '../utils/theme_controller.dart';
 import 'edit_profile.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -14,18 +15,34 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final onSurface = theme.colorScheme.onSurface;
+    final cardColor = theme.cardColor;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFD1E3E1),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
+        iconTheme: IconThemeData(color: onSurface),
         leading: IconButton(
           onPressed: () {},
-          icon: const Icon(Icons.add, color: Colors.black),
+          icon: Icon(Icons.add, color: onSurface),
         ),
         actions: [
+          ValueListenableBuilder<ThemeMode>(
+            valueListenable: themeNotifier,
+            builder: (context, mode, _) => IconButton(
+              tooltip: mode == ThemeMode.dark ? 'Light Mode' : 'Dark Mode',
+              icon: Icon(
+                mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode,
+                color: onSurface,
+              ),
+              onPressed: toggleTheme,
+            ),
+          ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.menu, color: Colors.black),
+            icon: Icon(Icons.menu, color: onSurface),
             onSelected: (value) {
               if (value == 'edit') {
                 Navigator.push(
@@ -34,12 +51,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 );
               } else if (value == 'share') {
                 shareProfile('Pel');
+              } else if (value == 'theme') {
+                toggleTheme();
               } else if (value == 'account') {
                 AccountActionsWidget.show(context);
               }
             },
-            itemBuilder: (context) => const [
-              PopupMenuItem(
+            itemBuilder: (context) => [
+              const PopupMenuItem(
                 value: 'edit',
                 child: Row(
                   children: [
@@ -49,7 +68,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: 'share',
                 child: Row(
                   children: [
@@ -59,8 +78,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ],
                 ),
               ),
-              PopupMenuDivider(),
               PopupMenuItem(
+                value: 'theme',
+                child: Row(
+                  children: [
+                    Icon(
+                      isDark
+                          ? Icons.light_mode_outlined
+                          : Icons.dark_mode_outlined,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(isDark ? 'Light Mode' : 'Dark Mode'),
+                  ],
+                ),
+              ),
+              const PopupMenuDivider(),
+              const PopupMenuItem(
                 value: 'account',
                 child: Row(
                   children: [
@@ -119,28 +152,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 60),
 
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'Pel',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    Text(
+                    const Text(
                       '柯佳君',
                       style: TextStyle(fontSize: 14, color: Colors.grey),
                     ),
-                    SizedBox(height: 6),
+                    const SizedBox(height: 6),
                     Text(
                       '"If, one day, you make it to our final destination, would you please leave flowers?"',
                       style: TextStyle(
                         fontStyle: FontStyle.italic,
-                        color: Colors.black87,
+                        color: onSurface,
                       ),
                     ),
                   ],
@@ -241,7 +274,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: cardColor,
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Column(
@@ -274,7 +307,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               itemBuilder: (context, index) {
                                 return Container(
                                   decoration: BoxDecoration(
-                                    color: Colors.grey[300],
+                                    color: isDark
+                                        ? Colors.grey[800]
+                                        : Colors.grey[300],
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                 );
@@ -294,7 +329,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: cardColor,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
@@ -354,6 +389,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
               ),
+              const SizedBox(height: 24),
             ],
           ),
         ),
