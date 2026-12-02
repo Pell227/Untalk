@@ -2,19 +2,9 @@ import 'package:flutter/foundation.dart';
 
 import '../models/chat_model.dart';
 
-/// Single source of truth for the chat list.
-///
-/// Both the chat list screen and the bird in the nav bar read this, so the
-/// unread count on the bird always matches the list. Same idea as
-/// `themeNotifier` in theme_controller.dart.
-///
-/// TODO: when Firestore is connected, fill this from the chats stream and
-/// delete [sampleChats] and [simulateIncomingMessage].
 final ValueNotifier<List<ChatModel>> chatsNotifier =
     ValueNotifier<List<ChatModel>>(sampleChats());
 
-/// Total unread messages the user should be told about.
-/// Muted chats are ignored: no badge and no chirp for them.
 int unreadMessageCount(List<ChatModel> chats) {
   var total = 0;
   for (final chat in chats) {
@@ -25,8 +15,6 @@ int unreadMessageCount(List<ChatModel> chats) {
 
 int _simulationStep = 0;
 
-/// Fakes a new incoming message so the bird's chirp can be tested without a
-/// backend. The bird calls this on long-press for now.
 void simulateIncomingMessage() {
   final chats = List<ChatModel>.of(chatsNotifier.value);
   final candidates = [

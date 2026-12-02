@@ -3,26 +3,15 @@ import 'package:flutter/material.dart';
 import '../models/bubble_model.dart';
 import '../utils/app_colors.dart';
 
-/// One message bubble. Follows the light/dark theme.
-///
-/// - My messages: right side, brand gradient, white text.
-/// - Their messages: left side, grey bubble.
-/// - Consecutive messages from the same sender are "grouped": the corners
-///   touching the neighbours get flatter, and only the last bubble of a group
-///   shows the [avatar].
 class ChatBubble extends StatelessWidget {
   final MessageModel message;
   final bool isFirstInGroup;
   final bool isLastInGroup;
 
-  /// Show the time (and sent/read ticks) under the bubble.
   final bool showMeta;
 
-  /// Show the sender's name above the bubble (group chats).
   final bool showSenderName;
 
-  /// Small avatar (about 28px) shown next to the last bubble of a group of
-  /// received messages.
   final Widget? avatar;
 
   final VoidCallback? onTap;

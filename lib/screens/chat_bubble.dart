@@ -7,7 +7,6 @@ import '../models/bubble_model.dart';
 import '../utils/app_colors.dart';
 import '../utils/bubble_utils.dart';
 
-/// The conversation page: all messages of one chat plus the input bar.
 class ChatRoomScreen extends StatefulWidget {
   final ChatModel chat;
 
@@ -22,7 +21,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
 
-  /// Message whose time / ticks were revealed by tapping it.
   String? _selectedId;
   bool _theirTyping = false;
 
@@ -41,9 +39,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     super.dispose();
   }
 
-  // ---------------------------------------------------------------------------
-  // Actions
-  // ---------------------------------------------------------------------------
   void _send() {
     final text = _input.text.trim();
     if (text.isEmpty) return;
@@ -59,7 +54,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       },
     );
 
-    // The list is reversed, so offset 0 is the newest message.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
         _scroll.animateTo(
@@ -117,9 +111,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // UI
-  // ---------------------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -180,14 +171,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           IconButton(
             tooltip: 'Call',
             onPressed: () {
-              // TODO: voice call.
             },
             icon: Icon(Icons.call_rounded, color: cs.primary),
           ),
           IconButton(
             tooltip: 'Video call',
             onPressed: () {
-              // TODO: video call.
             },
             icon: Icon(Icons.videocam_rounded, color: cs.primary),
           ),
@@ -231,7 +220,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
     return ListView.builder(
       controller: _scroll,
-      reverse: true, // newest message at the bottom, stays there
+      reverse: true,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.symmetric(vertical: 8),
       itemCount: rows.length,
@@ -272,8 +261,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
-  /// Turns the messages (oldest first) into display rows, newest first:
-  /// date labels between days, and "group" info for the bubble corners.
   List<_Row> _buildRows(List<MessageModel> messages) {
     final rows = <_Row>[];
 
@@ -323,7 +310,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               IconButton(
                 tooltip: 'Attach',
                 onPressed: () {
-                  // TODO: attachments (photos, files).
                 },
                 icon: Icon(Icons.add_circle_rounded, color: cs.primary),
               ),
@@ -389,7 +375,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 }
 
-/// A row of the message list: either a date label or a message.
 class _Row {
   final DateTime? date;
   final MessageModel? message;
@@ -448,7 +433,6 @@ class _DateSeparator extends StatelessWidget {
   }
 }
 
-/// Round avatar: photo, group icon, or the first letter of [label].
 class _Avatar extends StatelessWidget {
   final String label;
   final String? url;

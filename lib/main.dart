@@ -1,32 +1,48 @@
-import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'firebase_options.dart';
+import 'components/chat_bird.dart';
+import 'components/clapperboard.dart';
 import 'components/navbar.dart';
 import 'components/navbar_anim.dart';
-import 'components/clapperboard.dart';
 import 'components/profileIcon.dart';
-import 'components/chat_bird.dart';
-
-import 'screens/splash_screen.dart';
-import 'screens/profile.dart';
-import 'screens/home_screen.dart';
-import 'screens/friend_screen.dart';
-import 'screens/reels_screen.dart';
-import 'components/clapperboard.dart';
-import 'screens/chat_list.dart';
-
+import 'firebase_options.dart';
 import 'models/chat_model.dart';
-
+import 'screens/chat_list.dart';
+import 'screens/friend_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/profile.dart';
+import 'screens/reels_screen.dart';
+import 'screens/search_screen.dart';
+import 'screens/splash_screen.dart';
 import 'utils/chat_utils.dart';
 import 'utils/theme_controller.dart';
-import '/screens/search_screen.dart';
+import 'utils/settings_util.dart';
+import 'models/settings_model.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   await dotenv.load(fileName: '.env');
+
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  final supabaseUrl = dotenv.env['SUPABASE_URL'];
+  final supabaseAnonKey = dotenv.env['SUPABASE_ANON_KEY'];
+
+  if (supabaseUrl == null ||
+      supabaseUrl.isEmpty ||
+      supabaseAnonKey == null ||
+      supabaseAnonKey.isEmpty) {
+    throw Exception(
+      'SUPABASE_URL atau SUPABASE_ANON_KEY belum dikonfigurasi di .env',
+    );
+  }
+
+  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+
   runApp(const DemoApp());
 }
 
@@ -38,27 +54,44 @@ class DemoApp extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeNotifier,
       builder: (context, mode, _) {
-        return MaterialApp(
-          title: 'UNTALK',
-          debugShowCheckedModeBanner: false,
-          themeMode: mode,
-          theme: ThemeData(
-            colorSchemeSeed: const Color(0xFFAB1FCA),
-            useMaterial3: true,
-            brightness: Brightness.light,
-            scaffoldBackgroundColor: const Color(0xFFD1E3E1),
-            cardColor: Colors.white,
+        return ValueListenableBuilder<AppSettings>(
+          valueListenable: settingsNotifier, 
+          builder: (context, settings, _) {
+            return MaterialApp(
+              title: 'UNTALK',
+              debugShowCheckedModeBanner: false,
+              themeMode: mode,
+              locale: settings.language == AppLanguage.indonesian
+                ? const Locale('id')
+                : const Locale('en'),
+              theme: ThemeData(
+                colorSchemeSeed: const Color(0xFFAB1FCA),
+              useMaterial3: true,
+              brightness: Brightness.light,
+              scaffoldBackgroundColor: const Color(0xFFD1E3E1),
+              cardColor: Colors.white,
+            ),
+            darkTheme: ThemeData(
+              colorSchemeSeed: const Color(0xFFAB1FCA),
+              useMaterial3: true,
+              brightness: Brightness.dark,
+              scaffoldBackgroundColor: const Color(0xFF121212),
+              cardColor: const Color(0xFF1E1E1E),
           ),
-          darkTheme: ThemeData(
-            colorSchemeSeed: const Color(0xFFAB1FCA),
-            useMaterial3: true,
-            brightness: Brightness.dark,
-            scaffoldBackgroundColor: const Color(0xFF121212),
-            cardColor: const Color(0xFF1E1E1E),
-          ),
+          builder: (context, child) {
+            final mediaQuery = MediaQuery.of(context);
+            return MediaQuery (
+              data: mediaQuery.copyWith(
+                textScaler: TextScaler.linear(settings.fontScale),
+              ),
+              child: child ?? const SizedBox.shrink()
+            );
+          },
           home: const SplashScreen(),
           routes: {'/home': (context) => const MainShell()},
         );
+        },
+      );  
       },
     );
   }
@@ -79,11 +112,34 @@ class _MainShellState extends State<MainShell> {
 
   final List<Widget> _pages = const [
     HomeScreen(),
-    Center(child: Text('Friends')),
+    FriendsScreen(),
     SearchScreen(),
     ReelsScreen(),
     ProfileScreen(),
   ];
+
+  Widget _buildBird(int itemCount) {
+    const scale = 0.9;
+
+    final boundaryX = MediaQuery.sizeOf(context).width / itemCount * 4;
+
+    return Positioned(
+      left: boundaryX - ChatBird.bodyCenterX * scale,
+      bottom: 0,
+      child: ValueListenableBuilder<List<ChatModel>>(
+        valueListenable: chatsNotifier,
+        builder: (context, chats, _) => ChatBird(
+          scale: scale,
+          unreadCount: unreadMessageCount(chats),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ChatListScreen()),
+          ),
+          onLongPress: simulateIncomingMessage,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -109,56 +165,27 @@ class _MainShellState extends State<MainShell> {
         icon: Icons.movie_outlined,
         activeIcon: Icons.movie_rounded,
         label: 'Reels',
-        iconBuilder: (color, isActive) => ClapperboardIcon(
-          color: color,
-          filled: isActive,
-          play: isActive,
-        ),
+        iconBuilder: (color, isActive) =>
+            ClapperboardIcon(color: color, filled: isActive, play: isActive),
       ),
       NavItem(
         icon: Icons.person_outline_rounded,
         activeIcon: Icons.person_rounded,
         label: 'Menu',
         badgeCount: _notifications,
-        iconBuilder: (color, isActive) => ProfileIcon(
-          color: color, 
-          filled: isActive, 
-          play: isActive
-        ),
+        iconBuilder: (color, isActive) =>
+            ProfileIcon(color: color, filled: isActive, play: isActive),
       ),
     ];
 
-  Widget _buildBird(int itemCount) {
-    const scale = 0.9;
-    final boundaryX = MediaQuery.sizeOf(context).width / itemCount * 4;
-
-    return Positioned(
-      left: boundaryX - ChatBird.bodyCenterX * scale,
-      bottom: 0,
-      child: ValueListenableBuilder<List<ChatModel>>(
-        valueListenable: chatsNotifier,
-        builder: (context, chats, _) => ChatBird(
-          scale: scale,
-          unreadCount: unreadMessageCount(chats),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ChatListScreen()),
-          ),
-          onLongPress: simulateIncomingMessage,
-        ),
-      ),
-    );
-  }
-    
-
     return Scaffold(
       body: Stack(
-        fit: StackFit.expand, 
+        fit: StackFit.expand,
         children: [
           IndexedStack(index: _index, children: _pages),
-          _buildBird(items.length)  
-          ],
-        ),
+          _buildBird(items.length),
+        ],
+      ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: AnimatedNavTransitionOverlay(

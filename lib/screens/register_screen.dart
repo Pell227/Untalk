@@ -6,6 +6,8 @@ import '../components/animated_auth_background.dart';
 import '../birthday_picker.dart';
 import 'login_screen.dart';
 import 'verification_screen.dart';
+import '../services/user_service.dart';
+import 'onboarding/onboarding_dialog.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -67,44 +69,62 @@ class _RegisterScreenState extends State<RegisterScreen>
         _isLoading = true;
         _errorMessage = null;
       });
+
       try {
         final email = _emailController.text.trim();
+        final fullName = _fullNameController.text.trim();
+        final username = _usernameController.text.trim();
+
         final credential = await _authService.register(
           email,
           _passwordController.text.trim(),
         );
 
-        await credential.user?.updateDisplayName(
-          _fullNameController.text.trim(),
+        final user = credential.user;
+
+        if (user == null) {
+          throw Exception('Pengguna gagal dibuat.');
+        }
+
+        await user.updateDisplayName(fullName);
+
+        await UserService().updateRegistrationDetails(
+          uid: user.uid,
+          name: fullName,
+          altName: username,
+          dateOfBirth: _selectedBirthday,
         );
 
         await _authService.logout();
 
         if (!mounted) return;
+
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => VerificationScreen(
-              email: email,
-              isFromRegister: true,
-            ),
+            builder: (_) =>
+                VerificationScreen(email: email, isFromRegister: true),
           ),
         );
       } on FirebaseAuthException catch (e) {
         if (!mounted) return;
+
         String pesan = 'Pendaftaran gagal. Coba lagi.';
+
         if (e.code == 'email-already-in-use') {
           pesan = 'Email sudah terdaftar. Gunakan email lain atau masuk.';
         } else if (e.code == 'invalid-email') {
-          pesan = 'Format email tidak valid (Firebase memerlukan alamat email).';
+          pesan = 'Format email tidak valid.';
         } else if (e.code == 'weak-password') {
           pesan = 'Kata sandi terlalu lemah (minimal 6 karakter).';
         }
+
         setState(() {
           _errorMessage = pesan;
         });
       } catch (e) {
         if (!mounted) return;
+
         setState(() {
           _errorMessage = 'Terjadi kesalahan. Silakan coba lagi.';
         });
@@ -118,10 +138,12 @@ class _RegisterScreenState extends State<RegisterScreen>
 
   Future<void> _handleSocialRegister(String provider) async {
     if (_isLoading) return;
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
+
     try {
       if (provider == 'Google') {
         await _authService.signInWithGoogle();
@@ -130,14 +152,36 @@ class _RegisterScreenState extends State<RegisterScreen>
       }
 
       if (!mounted) return;
+
+      final user = FirebaseAuth.instance.currentUser;
+
+      if (user == null) {
+        throw Exception('Pengguna tidak ditemukan.');
+      }
+
+      final onboardingCompleted = await UserService().isOnboardingCompleted(
+        user.uid,
+      );
+
+      if (!mounted) return;
+
+      // Tampilkan onboarding jika belum selesai
+      if (!onboardingCompleted) {
+        await showUntalkOnboarding(context);
+
+        if (!mounted) return;
+      }
+
       Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
+
       setState(() {
         _errorMessage = 'Gagal daftar dengan $provider: ${e.message}';
       });
     } catch (e) {
       if (!mounted) return;
+
       setState(() {
         _errorMessage = 'Pendaftaran dengan $provider dibatalkan atau gagal.';
       });
@@ -291,9 +335,7 @@ class _RegisterScreenState extends State<RegisterScreen>
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.95),
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(32),
-        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFFAB1FCA).withValues(alpha: 0.12),
@@ -320,10 +362,7 @@ class _RegisterScreenState extends State<RegisterScreen>
             Text(
               'Daftar untuk melihat foto dan video dari temanmu',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: Colors.grey.shade700,
-              ),
+              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
             ),
             const SizedBox(height: 14),
 
@@ -372,10 +411,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                 decoration: BoxDecoration(
                   color: Colors.red.shade50,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.red.shade400,
-                    width: 1.2,
-                  ),
+                  border: Border.all(color: Colors.red.shade400, width: 1.2),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -408,10 +444,7 @@ class _RegisterScreenState extends State<RegisterScreen>
               height: 48,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFFAB1FCA),
-                    Color(0xFFF87572),
-                  ],
+                  colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
                 ),
                 borderRadius: BorderRadius.circular(30),
                 boxShadow: [
@@ -455,9 +488,7 @@ class _RegisterScreenState extends State<RegisterScreen>
 
             Row(
               children: [
-                Expanded(
-                  child: Divider(color: Colors.grey.shade300),
-                ),
+                Expanded(child: Divider(color: Colors.grey.shade300)),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
@@ -468,9 +499,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                     ),
                   ),
                 ),
-                Expanded(
-                  child: Divider(color: Colors.grey.shade300),
-                ),
+                Expanded(child: Divider(color: Colors.grey.shade300)),
               ],
             ),
             const SizedBox(height: 12),
@@ -509,10 +538,7 @@ class _RegisterScreenState extends State<RegisterScreen>
               children: [
                 Text(
                   'Sudah punya akun? ',
-                  style: TextStyle(
-                    color: Colors.grey.shade700,
-                    fontSize: 13.5,
-                  ),
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13.5),
                 ),
                 GestureDetector(
                   onTap: () {
@@ -547,9 +573,7 @@ class _RegisterScreenState extends State<RegisterScreen>
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          const Positioned.fill(
-            child: AnimatedAuthBackground(),
-          ),
+          const Positioned.fill(child: AnimatedAuthBackground()),
 
           SafeArea(
             child: LayoutBuilder(
@@ -575,16 +599,22 @@ class _RegisterScreenState extends State<RegisterScreen>
                             // Logo Tulisan UNTALK
                             ShaderMask(
                               blendMode: BlendMode.srcIn,
-                              shaderCallback: (bounds) => const LinearGradient(
-                                colors: [
-                                  Color(0xFFAB1FCA),
-                                  Color(0xFFF87572),
-                                ],
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                              ).createShader(
-                                Rect.fromLTWH(0, 0, bounds.width, bounds.height),
-                              ),
+                              shaderCallback: (bounds) =>
+                                  const LinearGradient(
+                                    colors: [
+                                      Color(0xFFAB1FCA),
+                                      Color(0xFFF87572),
+                                    ],
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                  ).createShader(
+                                    Rect.fromLTWH(
+                                      0,
+                                      0,
+                                      bounds.width,
+                                      bounds.height,
+                                    ),
+                                  ),
                               child: Text(
                                 'UNTALK',
                                 style: TextStyle(
