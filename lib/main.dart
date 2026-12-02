@@ -80,7 +80,7 @@ class _MainShellState extends State<MainShell> {
   final List<Widget> _pages = const [
     HomeScreen(),
     Center(child: Text('Friends')),
-    Center(child: Text('Search')),
+    SearchScreen(),
     ReelsScreen(),
     ProfileScreen(),
   ];
