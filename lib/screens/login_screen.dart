@@ -10,11 +10,13 @@ import '../forgot_password.dart';
 class LoginScreen extends StatefulWidget {
   final bool playIntro;
   final bool isSwitchAccount;
+  final String? initialEmail;
 
   const LoginScreen({
     super.key,
     this.playIntro = true,
     this.isSwitchAccount = false,
+    this.initialEmail,
   });
 
   @override
@@ -39,6 +41,10 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void initState() {
     super.initState();
+    if (widget.initialEmail != null && widget.initialEmail!.isNotEmpty) {
+      _emailController.text = widget.initialEmail!;
+    }
+
     _transitionController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -62,6 +68,37 @@ class _LoginScreenState extends State<LoginScreen>
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  List _getSavedAccounts() {
+    final List result = [];
+    final List<String> seenEmails = [];
+
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser?.email != null && currentUser!.email!.isNotEmpty) {
+      final email = currentUser.email!;
+      final name = (currentUser.displayName != null &&
+              currentUser.displayName!.isNotEmpty)
+          ? currentUser.displayName!
+          : email.split('@').first;
+      seenEmails.add(email);
+      result.add({'name': name, 'email': email});
+    }
+
+    try {
+      for (final acc in _authService.recentAccounts) {
+        final email = acc['email']?.toString().trim() ?? '';
+        if (email.isEmpty || seenEmails.contains(email)) continue;
+        final name = acc['name']?.toString().trim() ?? '';
+        seenEmails.add(email);
+        result.add({
+          'name': name.isNotEmpty ? name : email.split('@').first,
+          'email': email,
+        });
+      }
+    } catch (_) {}
+
+    return result;
   }
 
   Future<void> _handleLogin() async {
@@ -196,6 +233,7 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   Widget build(BuildContext context) {
     final bool hasError = _errorMessage != null;
+    final savedAccounts = _getSavedAccounts();
 
     final Widget formPanel = Container(
       width: double.infinity,
@@ -230,7 +268,7 @@ class _LoginScreenState extends State<LoginScreen>
             const SizedBox(height: 6),
             Text(
               widget.isSwitchAccount
-                  ? 'Masuk ke akun lain atau tekan kembali untuk batal'
+                  ? 'Pilih akun tersimpan atau masukkan akun lain'
                   : 'Masukkan email dan kata sandi untuk melanjutkan',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -238,9 +276,99 @@ class _LoginScreenState extends State<LoginScreen>
                 color: Colors.grey.shade700,
               ),
             ),
-            const SizedBox(height: 24),
 
-            // Label & Input Email
+            // Daftar Akun yang Pernah Dibuat / Login di Perangkat
+            if (savedAccounts.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Akun yang Pernah Login',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.grey.shade700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: savedAccounts.map((acc) {
+                  final email = acc['email']?.toString() ?? '';
+                  final rawName = acc['name']?.toString() ?? '';
+                  final name = rawName.isNotEmpty ? rawName : email;
+                  final isSelected = _emailController.text.trim() == email;
+
+                  return InkWell(
+                    onTap: () {
+                      setState(() {
+                        _emailController.text = email;
+                        _errorMessage = null;
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? const Color(0xFFAB1FCA).withValues(alpha: 0.14)
+                            : const Color(0xFFF8F6FB),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isSelected
+                              ? const Color(0xFFAB1FCA)
+                              : Colors.grey.shade300,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircleAvatar(
+                            radius: 11,
+                            backgroundColor: const Color(0xFFAB1FCA),
+                            child: Text(
+                              name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                name,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                              Text(
+                                email,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: Colors.grey.shade600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+
+            const SizedBox(height: 20),
+
             const Text(
               'Email',
               style: TextStyle(
@@ -401,7 +529,6 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 10),
 
-            // Remember Me & Forgot Password
             Row(
               children: [
                 SizedBox(
@@ -451,7 +578,6 @@ class _LoginScreenState extends State<LoginScreen>
               ],
             ),
 
-            // Kotak Peringatan Merah
             if (_errorMessage != null) ...[
               const SizedBox(height: 16),
               Container(
@@ -494,7 +620,6 @@ class _LoginScreenState extends State<LoginScreen>
 
             const SizedBox(height: 20),
 
-            // Tombol Pill Gradasi UNTALK
             Container(
               height: 52,
               decoration: BoxDecoration(
@@ -543,7 +668,6 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 20),
 
-            // Divider "atau"
             Row(
               children: [
                 Expanded(
@@ -595,7 +719,6 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 22),
 
-            // Footer Belum Punya Akun
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
