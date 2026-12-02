@@ -37,9 +37,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool _isUploadingPost = false;
 
-  // Stream disimpan sekali per user, bukan dibuat ulang di setiap build.
-  // Kalau dibuat di build, toggle dark mode membuat stream baru dan layar
-  // berkedip (spinner muncul lagi) karena data dimuat ulang.
   String? _streamUid;
   Stream<UserModel?>? _profileStream;
   Stream<QuerySnapshot<_Json>>? _postsStream;

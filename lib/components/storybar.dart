@@ -1,5 +1,11 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'storyup.dart';
 
@@ -12,133 +18,219 @@ class Storybar extends StatefulWidget {
 
 class _StorybarState extends State<Storybar> {
   final ImagePicker _picker = ImagePicker();
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final SupabaseClient _supabase = Supabase.instance.client;
 
-  final List<Map<String, dynamic>> stories = [
-    {
-      'name': 'Your Story',
-      'initial': 'W',
-      'isMe': true,
-      'isViewed': false,
-      'items': [
-        {'text': 'Welcome to my story!', 'color': Color(0xFF34495E)},
-        {'text': 'Hello everyone!', 'color': Color(0xFF833AB4)},
-      ],
-    },
-    {
-      'name': 'Felisia',
-      'initial': 'F',
-      'isMe': false,
-      'isViewed': false,
-      'items': [
-        {'text': 'Hello!', 'color': Color(0xFF833AB4)},
-        {'text': 'Have a nice day!', 'color': Color(0xFFE1306C)},
-        {'text': 'See you!', 'color': Color(0xFF405DE6)},
-      ],
-    },
-    {
-      'name': 'Yael',
-      'initial': 'Y',
-      'isMe': false,
-      'isViewed': false,
-      'items': [
-        {'text': 'What a day!', 'color': Color(0xFF2196F3)},
-        {'text': 'Keep going!', 'color': Color(0xFF009688)},
-      ],
-    },
-    {
-      'name': 'Azzarqy',
-      'initial': 'A',
-      'isMe': false,
-      'isViewed': false,
-      'items': [
-        {'text': 'Good morning!', 'color': Color(0xFFFF9800)},
-      ],
-    },
-    {
-      'name': 'William',
-      'initial': 'W',
-      'isMe': false,
-      'isViewed': false,
-      'items': [
-        {'text': 'Enjoy your day!', 'color': Color(0xFF673AB7)},
-      ],
-    },
-    {
-      'name': 'Windriew',
-      'initial': 'W',
-      'isMe': false,
-      'isViewed': false,
-      'items': [
-        {'text': 'Stay positive!', 'color': Color(0xFFE91E63)},
-      ],
-    },
-    {
-      'name': 'Daniel',
-      'initial': 'D',
-      'isMe': false,
-      'isViewed': false,
-      'items': [
-        {'text': 'Hello friends!', 'color': Color(0xFF009688)},
-      ],
-    },
-  ];
+  bool _isUploading = false;
 
-  // Memilih foto dari galeri HP.
-  Future<void> pickStoryImage() async {
+  String get _bucket => 'untalk';
+
+  Future<Map<String, dynamic>> _getCurrentUserData() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      throw Exception('Pengguna belum login.');
+    }
+
+    final snapshot = await _firestore
+        .collection('users')
+        .doc(user.uid)
+        .get();
+
+    final data = snapshot.data() ?? {};
+
+    final name = data['username'] ??
+        data['name'] ??
+        user.displayName ??
+        'User';
+
+    return {
+      'userId': user.uid,
+      'name': name.toString(),
+      'initial': name.toString().isNotEmpty
+          ? name.toString()[0].toUpperCase()
+          : 'U',
+      'avatarUrl': data['photoUrl'] ?? data['avatarUrl'] ?? user.photoURL,
+    };
+  }
+
+  String _getContentType(String extension) {
+    const types = {
+      'jpg': 'image/jpeg',
+      'jpeg': 'image/jpeg',
+      'png': 'image/png',
+      'webp': 'image/webp',
+      'gif': 'image/gif',
+      'heic': 'image/heic',
+      'heif': 'image/heif',
+      'mp4': 'video/mp4',
+      'mov': 'video/quicktime',
+      'm4v': 'video/x-m4v',
+      'webm': 'video/webm',
+      '3gp': 'video/3gpp',
+      'avi': 'video/x-msvideo',
+    };
+
+    final contentType = types[extension];
+
+    if (contentType == null) {
+      throw Exception('Format media tidak didukung.');
+    }
+
+    return contentType;
+  }
+
+  Future<void> pickStoryMedia() async {
+    if (_isUploading) return;
+
     try {
-      final XFile? image = await _picker.pickImage(
-        source: ImageSource.gallery,
+      final XFile? media = await _picker.pickMedia(
         imageQuality: 85,
       );
 
-      if (image == null || !mounted) return;
+      if (media == null || !mounted) return;
 
       setState(() {
-        stories[0]['items'].add({
-          'type': 'image',
-          'imagePath': image.path,
-        });
+        _isUploading = true;
       });
 
-      // Langsung membuka Story setelah foto dipilih.
-      await openStory(sortedStories, 0);
-    } catch (e) {
-      debugPrint('Gagal memilih foto: $e');
+      final userData = await _getCurrentUserData();
+      final file = File(media.path);
+
+      if (!await file.exists()) {
+        throw Exception('File media tidak ditemukan.');
+      }
+
+      final fileName = media.path.split(RegExp(r'[/\\]')).last;
+      final extension = fileName.contains('.')
+          ? fileName.split('.').last.toLowerCase()
+          : '';
+
+      final contentType = _getContentType(extension);
+      final isVideo = contentType.startsWith('video/');
+
+      final uniqueName =
+          '${DateTime.now().millisecondsSinceEpoch}_'
+          '${Random.secure().nextInt(999999)}.$extension';
+
+      final storagePath =
+          'stories/${userData['userId']}/$uniqueName';
+
+      await _supabase.storage.from(_bucket).upload(
+        storagePath,
+        file,
+        fileOptions: FileOptions(
+          upsert: false,
+          contentType: contentType,
+        ),
+      );
+
+      final mediaUrl = _supabase.storage
+          .from(_bucket)
+          .getPublicUrl(storagePath);
+
+      final now = DateTime.now();
+
+      await _firestore.collection('stories').add({
+        ...userData,
+        'mediaUrl': mediaUrl,
+        'type': isVideo ? 'video' : 'image',
+        'createdAt': Timestamp.fromDate(now),
+        'expiresAt': Timestamp.fromDate(
+          now.add(const Duration(hours: 24)),
+        ),
+      });
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Gagal memilih foto dari galeri.'),
+          content: Text('Story berhasil diunggah!'),
         ),
       );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengunggah Story: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUploading = false;
+        });
+      }
     }
   }
 
-  // Mengurutkan Story yang belum dilihat ke depan.
-  List<Map<String, dynamic>> get sortedStories {
-    final result = List<Map<String, dynamic>>.from(stories);
+  List<Map<String, dynamic>> _groupStories(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> documents,
+    Map<String, dynamic> currentUser,
+  ) {
+    final Map<String, Map<String, dynamic>> grouped = {};
+
+    for (final document in documents) {
+      final data = document.data();
+      final userId = data['userId']?.toString();
+
+      if (userId == null || userId.isEmpty) continue;
+
+      grouped.putIfAbsent(userId, () {
+        final name = data['name']?.toString() ?? 'User';
+
+        return {
+          'userId': userId,
+          'name': name,
+          'initial': name.isNotEmpty ? name[0].toUpperCase() : 'U',
+          'avatarUrl': data['avatarUrl'],
+          'isMe': userId == currentUser['userId'],
+          'isViewed': false,
+          'items': <Map<String, dynamic>>[],
+        };
+      });
+
+      grouped[userId]!['items'].add({
+        'id': document.id,
+        'type': data['type'] ?? 'image',
+        'imageUrl': data['type'] == 'image' ? data['mediaUrl'] : null,
+        'videoUrl': data['type'] == 'video' ? data['mediaUrl'] : null,
+        'createdAt': data['createdAt'],
+      });
+    }
+
+    final myId = currentUser['userId'].toString();
+
+    grouped.putIfAbsent(myId, () {
+      return {
+        ...currentUser,
+        'isMe': true,
+        'isViewed': false,
+        'items': <Map<String, dynamic>>[],
+      };
+    });
+
+    final result = grouped.values.toList();
 
     result.sort((a, b) {
       if (a['isMe'] == true) return -1;
       if (b['isMe'] == true) return 1;
-
-      final aViewed = a['isViewed'] == true;
-      final bViewed = b['isViewed'] == true;
-
-      if (aViewed == bViewed) return 0;
-
-      return aViewed ? 1 : -1;
+      return 0;
     });
 
     return result;
   }
 
-  // Membuka halaman Story.
   Future<void> openStory(
     List<Map<String, dynamic>> displayedStories,
     int index,
   ) async {
+    if (displayedStories[index]['items'].isEmpty) {
+      await pickStoryMedia();
+      return;
+    }
+
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -149,134 +241,231 @@ class _StorybarState extends State<Storybar> {
       ),
     );
 
-    if (!mounted) return;
-
-    setState(() {});
+    if (mounted) {
+      setState(() {});
+    }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final displayedStories = sortedStories;
+  Widget _buildStoryItem(
+    Map<String, dynamic> story,
+    int index,
+    List<Map<String, dynamic>> displayedStories,
+  ) {
+    final isMe = story['isMe'] == true;
+    final isViewed = story['isViewed'] == true;
+    final avatarUrl = story['avatarUrl']?.toString();
 
-    return SizedBox(
-      height: 112,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 8,
-        ),
-        itemCount: displayedStories.length,
-        itemBuilder: (context, index) {
-          final story = displayedStories[index];
-
-          final isMe = story['isMe'] as bool;
-          final isViewed = story['isViewed'] as bool;
-
-          return GestureDetector(
-            onTap: () {
-              if (isMe) {
-                pickStoryImage();
-              } else {
-                openStory(displayedStories, index);
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 7),
-              child: Column(
-                children: [
-                  Stack(
-                    children: [
-                      Container(
-                        width: 66,
-                        height: 66,
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: !isMe && !isViewed
-                              ? const LinearGradient(
-                                  colors: [
-                                    Color(0xFFFFB800),
-                                    Color(0xFFFF3040),
-                                    Color(0xFFC13584),
-                                    Color(0xFF833AB4),
-                                  ],
-                                  begin: Alignment.topRight,
-                                  end: Alignment.bottomLeft,
-                                )
+    return GestureDetector(
+      onTap: () {
+        if (isMe && (story['items'] as List).isEmpty) {
+          pickStoryMedia();
+        } else {
+          openStory(displayedStories, index);
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 7),
+        child: Column(
+          children: [
+            Stack(
+              children: [
+                Container(
+                  width: 66,
+                  height: 66,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: !isMe && !isViewed
+                        ? const LinearGradient(
+                            colors: [
+                              Color(0xFFFFB800),
+                              Color(0xFFFF3040),
+                              Color(0xFFC13584),
+                              Color(0xFF833AB4),
+                            ],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          )
+                        : null,
+                    border: isMe || isViewed
+                        ? Border.all(
+                            color: Colors.grey.shade400,
+                            width: 1.5,
+                          )
+                        : null,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: CircleAvatar(
+                      backgroundColor: Colors.blueGrey.shade100,
+                      backgroundImage:
+                          avatarUrl != null && avatarUrl.isNotEmpty
+                              ? NetworkImage(avatarUrl)
                               : null,
-                          border: isMe || isViewed
-                              ? Border.all(
-                                  color: Colors.grey.shade400,
-                                  width: 1.5,
-                                )
-                              : null,
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                          ),
-                          child: CircleAvatar(
-                            backgroundColor: Colors.blueGrey.shade100,
-                            child: Text(
+                      child: avatarUrl == null || avatarUrl.isEmpty
+                          ? Text(
                               story['initial'] as String,
                               style: const TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.black87,
                               ),
-                            ),
-                          ),
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+                if (isMe)
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 23,
+                      height: 23,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF3797EF),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white,
+                          width: 2,
                         ),
                       ),
-
-                      // Tombol tambah Story.
-                      if (isMe)
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            width: 23,
-                            height: 23,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF3797EF),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white,
-                                width: 2,
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.add,
-                              size: 17,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  SizedBox(
-                    width: 72,
-                    child: Text(
-                      story['name'] as String,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isViewed ? Colors.grey : Colors.black87,
-                        fontWeight: FontWeight.w500,
+                      child: const Icon(
+                        Icons.add,
+                        size: 17,
+                        color: Colors.white,
                       ),
                     ),
                   ),
-                ],
+              ],
+            ),
+            const SizedBox(height: 5),
+            SizedBox(
+              width: 72,
+              child: Text(
+                isMe ? 'Your Story' : story['name'] as String,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isViewed ? Colors.grey : Colors.black87,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
-          );
-        },
+          ],
+        ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      return const SizedBox(
+        height: 112,
+        child: Center(
+          child: Text('Silakan login untuk melihat Story.'),
+        ),
+      );
+    }
+
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _getCurrentUserData(),
+      builder: (context, userSnapshot) {
+        if (!userSnapshot.hasData) {
+          return const SizedBox(
+            height: 112,
+            child: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+
+        final currentUser = userSnapshot.data!;
+
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _firestore.collection('stories').snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const SizedBox(
+                height: 112,
+                child: Center(
+                  child: Text('Gagal memuat Story.'),
+                ),
+              );
+            }
+
+            if (!snapshot.hasData) {
+              return const SizedBox(
+                height: 112,
+                child: Center(
+                  child: CircularProgressIndicator(),
+                ),
+              );
+            }
+
+            final now = Timestamp.now();
+
+            final activeStories = snapshot.data!.docs.where((document) {
+              final expiresAt = document.data()['expiresAt'];
+
+              return expiresAt is Timestamp &&
+                  expiresAt.compareTo(now) > 0;
+            }).toList();
+
+            activeStories.sort((a, b) {
+              final aTime = a.data()['createdAt'] as Timestamp?;
+              final bTime = b.data()['createdAt'] as Timestamp?;
+
+              return (aTime?.compareTo(bTime ?? Timestamp(0, 0)) ?? 0);
+            });
+
+            final displayedStories = _groupStories(
+              activeStories,
+              currentUser,
+            );
+
+            return SizedBox(
+              height: 112,
+              child: Stack(
+                children: [
+                  ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    itemCount: displayedStories.length,
+                    itemBuilder: (context, index) {
+                      return _buildStoryItem(
+                        displayedStories[index],
+                        index,
+                        displayedStories,
+                      );
+                    },
+                  ),
+                  if (_isUploading)
+                    Positioned.fill(
+                      child: Container(
+                        color: Colors.black.withValues(alpha: 0.25),
+                        child: const Center(
+                          child: CircularProgressIndicator(),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

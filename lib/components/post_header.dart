@@ -5,7 +5,10 @@ class PostHeader extends StatelessWidget {
   final String timeAgo;
   final String initial;
   final String? profileImage;
-  final VoidCallback? onMenuTap;
+  final bool isOwner;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final VoidCallback? onReport;
 
   const PostHeader({
     super.key,
@@ -13,7 +16,10 @@ class PostHeader extends StatelessWidget {
     required this.timeAgo,
     required this.initial,
     this.profileImage,
-    this.onMenuTap,
+    this.isOwner = false,
+    this.onEdit,
+    this.onDelete,
+    this.onReport,
   });
 
   @override
@@ -28,7 +34,6 @@ class PostHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Foto profil pengguna
           CircleAvatar(
             radius: 21,
             backgroundColor: Colors.blueGrey.shade100,
@@ -48,10 +53,7 @@ class PostHeader extends StatelessWidget {
                   )
                 : null,
           ),
-
           const SizedBox(width: 10),
-
-          // Nama dan waktu posting
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,14 +77,70 @@ class PostHeader extends StatelessWidget {
               ],
             ),
           ),
-
-          // Tombol menu
-          IconButton(
-            onPressed: onMenuTap,
+          PopupMenuButton<String>(
             icon: const Icon(
               Icons.more_horiz,
               color: Colors.black,
             ),
+            onSelected: (value) {
+              switch (value) {
+                case 'edit':
+                  onEdit?.call();
+                  break;
+                case 'delete':
+                  onDelete?.call();
+                  break;
+                case 'report':
+                  onReport?.call();
+                  break;
+              }
+            },
+            itemBuilder: (context) {
+              if (isOwner) {
+                return [
+                  const PopupMenuItem<String>(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_outlined, size: 20),
+                        SizedBox(width: 10),
+                        Text('Edit Post'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem<String>(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.delete_outline,
+                          color: Colors.red,
+                          size: 20,
+                        ),
+                        SizedBox(width: 10),
+                        Text(
+                          'Delete Post',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ],
+                    ),
+                  ),
+                ];
+              }
+
+              return [
+                const PopupMenuItem<String>(
+                  value: 'report',
+                  child: Row(
+                    children: [
+                      Icon(Icons.flag_outlined, size: 20),
+                      SizedBox(width: 10),
+                      Text('Report Post'),
+                    ],
+                  ),
+                ),
+              ];
+            },
           ),
         ],
       ),
