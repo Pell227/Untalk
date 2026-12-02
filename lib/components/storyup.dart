@@ -33,7 +33,6 @@ class _StoryupState extends State<Storyup>
 
   bool _isVideoLoading = false;
   bool _isVideoError = false;
-  bool _isPaused = false;
 
   @override
   void initState() {
@@ -71,6 +70,7 @@ class _StoryupState extends State<Storyup>
     _videoController = null;
 
     if (controller != null) {
+      controller.removeListener(_onVideoChanged);
       await controller.pause();
       await controller.dispose();
     }
@@ -97,7 +97,6 @@ class _StoryupState extends State<Storyup>
       ..reset()
       ..duration = storyDuration;
 
-    _isPaused = false;
     _isVideoLoading = false;
     _isVideoError = false;
 
@@ -253,29 +252,9 @@ class _StoryupState extends State<Storyup>
         ..reset()
         ..forward();
 
-      _isPaused = false;
-
       if (mounted) {
         setState(() {});
       }
-    }
-  }
-
-  Future<void> _togglePause() async {
-    if (_isVideoLoading) return;
-
-    if (_isPaused) {
-      await _videoController?.play();
-      _controller.forward();
-    } else {
-      await _videoController?.pause();
-      _controller.stop();
-    }
-
-    if (mounted) {
-      setState(() {
-        _isPaused = !_isPaused;
-      });
     }
   }
 
@@ -342,16 +321,13 @@ class _StoryupState extends State<Storyup>
       final controller = _videoController!;
       final videoSize = controller.value.size;
 
-      return GestureDetector(
-        onTap: _togglePause,
-        child: SizedBox.expand(
-          child: FittedBox(
-            fit: BoxFit.contain,
-            child: SizedBox(
-              width: videoSize.width,
-              height: videoSize.height,
-              child: VideoPlayer(controller),
-            ),
+      return SizedBox.expand(
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: SizedBox(
+            width: videoSize.width,
+            height: videoSize.height,
+            child: VideoPlayer(controller),
           ),
         ),
       );
@@ -472,14 +448,6 @@ class _StoryupState extends State<Storyup>
             Positioned.fill(
               child: _buildStoryContent(currentStory),
             ),
-            if (_isPaused && currentStory['type'] == 'video')
-              const Center(
-                child: Icon(
-                  Icons.play_arrow,
-                  color: Colors.white70,
-                  size: 70,
-                ),
-              ),
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.symmetric(
