@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../components/notification.dart';
 import '../models/notification_model.dart';
 import '../services/notification_service.dart';
@@ -41,9 +42,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> _refresh() async {
     try {
       await _service.refresh();
-    } catch (_) {
-      // Offline or a hiccup: the live listener keeps what it already has.
-    }
+    } catch (_) {}
   }
 
   void _markAllRead(List<NotificationModel> items) {
@@ -92,9 +91,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Theme.of(
-                  sheetContext,
-                ).colorScheme.onSurface.withValues(alpha: 0.2),
+                color: Theme.of(sheetContext).colorScheme.onSurface
+                    .withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -233,16 +231,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             onTap: () => _onTapNotification(n),
             onMore: () => _openMoreSheet(n),
             onAccept: () => _guard(
-              () => _service.setRequestStatus(
-                n.id,
-                FriendRequestStatus.accepted,
-              ),
+              () =>
+                  _service.setRequestStatus(n.id, FriendRequestStatus.accepted),
             ),
             onDecline: () => _guard(
-              () => _service.setRequestStatus(
-                n.id,
-                FriendRequestStatus.declined,
-              ),
+              () =>
+                  _service.setRequestStatus(n.id, FriendRequestStatus.declined),
             ),
           ),
         );
@@ -283,8 +277,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
         child: Row(
           children: [
-            chip('All', !_unreadOnly, () => setState(() => _unreadOnly = false)),
-            chip('Unread', _unreadOnly, () => setState(() => _unreadOnly = true)),
+            chip(
+              'All',
+              !_unreadOnly,
+              () => setState(() => _unreadOnly = false),
+            ),
+            chip(
+              'Unread',
+              _unreadOnly,
+              () => setState(() => _unreadOnly = true),
+            ),
           ],
         ),
       ),
@@ -309,7 +311,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                _unreadOnly ? 'No unread notifications' : 'No notifications yet',
+                _unreadOnly
+                    ? 'No unread notifications'
+                    : 'No notifications yet',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,

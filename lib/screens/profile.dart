@@ -320,11 +320,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     toggleTheme();
                   } else if (value == 'settings') {
                     Navigator.push(
-                      context, 
-                      MaterialPageRoute(
-                        builder: (_) => const SettingsScreen(),
-                        ),
-                      );
+                      context,
+                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                    );
                   } else if (value == 'account') {
                     AccountActionsWidget.show(context);
                   }
@@ -403,7 +401,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Profile Header dengan jumlah Posts dari Firestore.
                   StreamBuilder<QuerySnapshot<_Json>>(
                     stream: _postsStream,
                     builder: (context, postsCountSnapshot) {

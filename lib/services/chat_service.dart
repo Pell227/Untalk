@@ -148,8 +148,7 @@ class ChatService {
       if (doc.id == myUid) continue;
       try {
         people.add(UserModel.fromMap(doc.id, doc.data()));
-      } catch (_) {
-      }
+      } catch (_) {}
     }
     return people;
   }
@@ -175,7 +174,6 @@ class ChatService {
             user.uid: {'name': me.name, 'photoUrl': me.photoUrl},
             other.uid: {'name': otherName, 'photoUrl': otherPhoto},
           },
-          // Opening a chat you deleted brings it back.
           'hiddenBy': FieldValue.arrayRemove([user.uid]),
         }, SetOptions(merge: true))
         .timeout(const Duration(seconds: 10));

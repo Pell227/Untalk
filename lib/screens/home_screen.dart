@@ -748,12 +748,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.zero,
                       children: [
-                        // Story ikut berada dalam area scroll.
                         const Storybar(),
 
                         Divider(height: 1, thickness: 0.5, color: dividerColor),
 
-                        // What's on your mind ikut scroll bersama feed.
                         GestureDetector(
                           onTap: _openCreatePost,
                           child: AbsorbPointer(
@@ -765,7 +763,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
 
-                        // Daftar postingan berada dalam scroll yang sama.
                         FeedList(
                           posts: _posts,
                           onLike: _toggleLike,

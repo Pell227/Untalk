@@ -1,8 +1,8 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 
 class EmailOtpService {
-  // Tempel Service ID persis dari menu Email Services (contoh: 'service_untalk' atau 'service_xxxxxxx')
   static const String _serviceId = 'service_untalk';
   static const String _templateId = 'template_m6ocrz2';
   static const String _publicKey = 'HC31JyDX4-_-bgGvv';

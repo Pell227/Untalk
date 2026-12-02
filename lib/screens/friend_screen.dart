@@ -259,7 +259,6 @@ class FriendsScreen extends StatelessWidget {
 
           final followers = [...?snapshot.data?.docs];
 
-          // Urutkan berdasarkan waktu Follow terbaru.
           followers.sort((a, b) {
             final dateA = a.data()['createdAt'];
             final dateB = b.data()['createdAt'];

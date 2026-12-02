@@ -101,7 +101,6 @@ class ProfileHeader extends StatelessWidget {
 
               Row(
                 children: [
-                  // POSTS
                   Expanded(
                     child: _buildStat(label: 'Posts', count: postsCount),
                   ),
