@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'dart:math';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import '../services/user_service.dart';
+import 'onboarding/onboarding_dialog.dart';
 
 import '../services/email_otp_service.dart';
 import 'login_screen.dart';
@@ -24,9 +28,13 @@ class VerificationScreen extends StatefulWidget {
 }
 
 class _VerificationScreenState extends State<VerificationScreen> {
-  final List<TextEditingController> _controllers =
-      List.generate(6, (_) => TextEditingController());
+  final List<TextEditingController> _controllers = List.generate(
+    6,
+    (_) => TextEditingController(),
+  );
   final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
+
+  bool _isVerifying = false;
 
   String _generatedCode = '';
   int _resendSeconds = 30;
@@ -127,7 +135,9 @@ class _VerificationScreenState extends State<VerificationScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Belum ada 6 digit kode OTP yang disalin di clipboard.'),
+          content: Text(
+            'Belum ada 6 digit kode OTP yang disalin di clipboard.',
+          ),
         ),
       );
       return;
@@ -138,8 +148,11 @@ class _VerificationScreenState extends State<VerificationScreen> {
 
   String get _enteredCode => _controllers.map((c) => c.text).join();
 
-  void _verifyCode() {
+  Future<void> _verifyCode() async {
+    if (_isVerifying) return;
+
     final input = _enteredCode;
+
     if (input.length < 6) {
       setState(() {
         _errorMessage = 'Masukkan lengkap 6 digit kode OTP dari email kamu.';
@@ -154,32 +167,69 @@ class _VerificationScreenState extends State<VerificationScreen> {
       return;
     }
 
-    setState(() => _errorMessage = null);
+    setState(() {
+      _errorMessage = null;
+    });
 
+    // Registrasi: setelah OTP berhasil, pengguna diarahkan ke Login.
     if (widget.isFromRegister) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Akun berhasil diverifikasi! Silakan masuk.'),
         ),
       );
+
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (_) => const LoginScreen(playIntro: false),
-        ),
+        MaterialPageRoute(builder: (_) => const LoginScreen(playIntro: false)),
         (route) => false,
       );
-    } else {
+
+      return;
+    }
+
+    setState(() {
+      _isVerifying = true;
+    });
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+
+      if (user == null) {
+        throw Exception('Pengguna tidak ditemukan. Silakan login kembali.');
+      }
+
+      final onboardingCompleted = await UserService().isOnboardingCompleted(
+        user.uid,
+      );
+
+      if (!mounted) return;
+
+      if (!onboardingCompleted) {
+        await showUntalkOnboarding(context);
+
+        if (!mounted) return;
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Verifikasi berhasil! Selamat datang di UNTALK.'),
         ),
       );
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        '/home',
-        (route) => false,
-      );
+
+      Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage = 'Gagal memeriksa data akun. Silakan coba lagi.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isVerifying = false;
+        });
+      }
     }
   }
 
@@ -256,8 +306,10 @@ class _VerificationScreenState extends State<VerificationScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon:
-              const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.black),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: Colors.black,
+          ),
           onPressed: () async {
             if (!widget.isFromRegister) {
               await FirebaseAuth.instance.signOut();
@@ -289,16 +341,14 @@ class _VerificationScreenState extends State<VerificationScreen> {
               Center(
                 child: ShaderMask(
                   blendMode: BlendMode.srcIn,
-                  shaderCallback: (bounds) => const LinearGradient(
-                    colors: [
-                      Color(0xFFAB1FCA),
-                      Color(0xFFF87572),
-                    ],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ).createShader(
-                    Rect.fromLTWH(0, 0, bounds.width, bounds.height),
-                  ),
+                  shaderCallback: (bounds) =>
+                      const LinearGradient(
+                        colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                      ).createShader(
+                        Rect.fromLTWH(0, 0, bounds.width, bounds.height),
+                      ),
                   child: const Text(
                     'UNTALK',
                     style: TextStyle(
@@ -307,10 +357,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                       fontWeight: FontWeight.w900,
                       letterSpacing: 1.5,
                       shadows: [
-                        Shadow(
-                          offset: Offset(0.8, 0.8),
-                          blurRadius: 0,
-                        ),
+                        Shadow(offset: Offset(0.8, 0.8), blurRadius: 0),
                       ],
                     ),
                   ),
@@ -454,10 +501,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                   decoration: BoxDecoration(
                     color: Colors.red.shade50,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.red.shade400,
-                      width: 1.2,
-                    ),
+                    border: Border.all(color: Colors.red.shade400, width: 1.2),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -491,10 +535,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
                 height: 52,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFFAB1FCA),
-                      Color(0xFFF87572),
-                    ],
+                    colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
                   ),
                   borderRadius: BorderRadius.circular(30),
                   boxShadow: [
@@ -506,7 +547,9 @@ class _VerificationScreenState extends State<VerificationScreen> {
                   ],
                 ),
                 child: ElevatedButton(
-                  onPressed: _isSendingEmail ? null : _verifyCode,
+                  onPressed: (_isSendingEmail || _isVerifying)
+                      ? null
+                      : _verifyCode,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
@@ -514,14 +557,23 @@ class _VerificationScreenState extends State<VerificationScreen> {
                       borderRadius: BorderRadius.circular(30),
                     ),
                   ),
-                  child: const Text(
-                    'Verifikasi',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  child: _isVerifying
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text(
+                          'Verifikasi',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(height: 22),

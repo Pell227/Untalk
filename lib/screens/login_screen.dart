@@ -6,15 +6,19 @@ import '../components/animated_auth_background.dart';
 import 'register_screen.dart';
 import 'verification_screen.dart';
 import '../forgot_password.dart';
+import '../services/user_service.dart';
+import 'onboarding/onboarding_dialog.dart';
 
 class LoginScreen extends StatefulWidget {
   final bool playIntro;
   final bool isSwitchAccount;
+  final String? initialEmail;
 
   const LoginScreen({
     super.key,
     this.playIntro = true,
     this.isSwitchAccount = false,
+    this.initialEmail,
   });
 
   @override
@@ -39,6 +43,10 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void initState() {
     super.initState();
+    if (widget.initialEmail != null && widget.initialEmail!.isNotEmpty) {
+      _emailController.text = widget.initialEmail!;
+    }
+
     _transitionController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -64,6 +72,37 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
+  List _getSavedAccounts() {
+    final List result = [];
+    final List<String> seenEmails = [];
+
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser?.email != null && currentUser!.email!.isNotEmpty) {
+      final email = currentUser.email!;
+      final name = (currentUser.displayName != null &&
+              currentUser.displayName!.isNotEmpty)
+          ? currentUser.displayName!
+          : email.split('@').first;
+      seenEmails.add(email);
+      result.add({'name': name, 'email': email});
+    }
+
+    try {
+      for (final acc in _authService.recentAccounts) {
+        final email = acc['email']?.toString().trim() ?? '';
+        if (email.isEmpty || seenEmails.contains(email)) continue;
+        final name = acc['name']?.toString().trim() ?? '';
+        seenEmails.add(email);
+        result.add({
+          'name': name.isNotEmpty ? name : email.split('@').first,
+          'email': email,
+        });
+      }
+    } catch (_) {}
+
+    return result;
+  }
+
   Future<void> _handleLogin() async {
     if (_formKey.currentState!.validate()) {
       setState(() {
@@ -72,10 +111,7 @@ class _LoginScreenState extends State<LoginScreen>
       });
       try {
         final email = _emailController.text.trim();
-        await _authService.login(
-          email,
-          _passwordController.text.trim(),
-        );
+        await _authService.login(email, _passwordController.text.trim());
 
         if (!mounted) return;
         Navigator.pushReplacement(
@@ -120,10 +156,12 @@ class _LoginScreenState extends State<LoginScreen>
 
   Future<void> _handleSocialLogin(String provider) async {
     if (_isLoading) return;
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
+
     try {
       if (provider == 'Google') {
         await _authService.signInWithGoogle();
@@ -132,14 +170,35 @@ class _LoginScreenState extends State<LoginScreen>
       }
 
       if (!mounted) return;
+
+      final user = FirebaseAuth.instance.currentUser;
+
+      if (user == null) {
+        throw Exception('Pengguna tidak ditemukan.');
+      }
+
+      final onboardingCompleted = await UserService().isOnboardingCompleted(
+        user.uid,
+      );
+
+      if (!mounted) return;
+
+      if (!onboardingCompleted) {
+        await showUntalkOnboarding(context);
+
+        if (!mounted) return;
+      }
+
       Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
+
       setState(() {
         _errorMessage = 'Gagal login $provider: ${e.message}';
       });
     } catch (e) {
       if (!mounted) return;
+
       setState(() {
         _errorMessage = 'Login $provider dibatalkan atau gagal.';
       });
@@ -196,15 +255,14 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   Widget build(BuildContext context) {
     final bool hasError = _errorMessage != null;
+    final savedAccounts = _getSavedAccounts();
 
     final Widget formPanel = Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 28, 24, 44),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.95),
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(34),
-        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFFAB1FCA).withValues(alpha: 0.12),
@@ -230,17 +288,104 @@ class _LoginScreenState extends State<LoginScreen>
             const SizedBox(height: 6),
             Text(
               widget.isSwitchAccount
-                  ? 'Masuk ke akun lain atau tekan kembali untuk batal'
+                  ? 'Pilih akun tersimpan atau masukkan akun lain'
                   : 'Masukkan email dan kata sandi untuk melanjutkan',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.grey.shade700,
-              ),
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
             ),
-            const SizedBox(height: 24),
 
-            // Label & Input Email
+            // Daftar Akun yang Pernah Dibuat / Login di Perangkat
+            if (savedAccounts.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Akun yang Pernah Login',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.grey.shade700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: savedAccounts.map((acc) {
+                  final email = acc['email']?.toString() ?? '';
+                  final rawName = acc['name']?.toString() ?? '';
+                  final name = rawName.isNotEmpty ? rawName : email;
+                  final isSelected = _emailController.text.trim() == email;
+
+                  return InkWell(
+                    onTap: () {
+                      setState(() {
+                        _emailController.text = email;
+                        _errorMessage = null;
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? const Color(0xFFAB1FCA).withValues(alpha: 0.14)
+                            : const Color(0xFFF8F6FB),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isSelected
+                              ? const Color(0xFFAB1FCA)
+                              : Colors.grey.shade300,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircleAvatar(
+                            radius: 11,
+                            backgroundColor: const Color(0xFFAB1FCA),
+                            child: Text(
+                              name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                name,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                              Text(
+                                email,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: Colors.grey.shade600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+
+            const SizedBox(height: 20),
+
             const Text(
               'Email',
               style: TextStyle(
@@ -260,14 +405,10 @@ class _LoginScreenState extends State<LoginScreen>
               },
               decoration: InputDecoration(
                 hintText: 'email@domain.com',
-                hintStyle: TextStyle(
-                  color: Colors.grey.shade400,
-                  fontSize: 14,
-                ),
+                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
                 prefixIcon: Icon(
                   Icons.mail_outline_rounded,
-                  color:
-                      hasError ? Colors.red.shade600 : Colors.grey.shade700,
+                  color: hasError ? Colors.red.shade600 : Colors.grey.shade700,
                   size: 20,
                 ),
                 filled: true,
@@ -332,14 +473,10 @@ class _LoginScreenState extends State<LoginScreen>
               },
               decoration: InputDecoration(
                 hintText: 'Kata Sandi',
-                hintStyle: TextStyle(
-                  color: Colors.grey.shade400,
-                  fontSize: 14,
-                ),
+                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
                 prefixIcon: Icon(
                   Icons.lock_outline_rounded,
-                  color:
-                      hasError ? Colors.red.shade600 : Colors.grey.shade700,
+                  color: hasError ? Colors.red.shade600 : Colors.grey.shade700,
                   size: 20,
                 ),
                 filled: true,
@@ -401,7 +538,6 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 10),
 
-            // Remember Me & Forgot Password
             Row(
               children: [
                 SizedBox(
@@ -451,7 +587,6 @@ class _LoginScreenState extends State<LoginScreen>
               ],
             ),
 
-            // Kotak Peringatan Merah
             if (_errorMessage != null) ...[
               const SizedBox(height: 16),
               Container(
@@ -462,10 +597,7 @@ class _LoginScreenState extends State<LoginScreen>
                 decoration: BoxDecoration(
                   color: Colors.red.shade50,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.red.shade400,
-                    width: 1.2,
-                  ),
+                  border: Border.all(color: Colors.red.shade400, width: 1.2),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -494,15 +626,11 @@ class _LoginScreenState extends State<LoginScreen>
 
             const SizedBox(height: 20),
 
-            // Tombol Pill Gradasi UNTALK
             Container(
               height: 52,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFFAB1FCA),
-                    Color(0xFFF87572),
-                  ],
+                  colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
                 ),
                 borderRadius: BorderRadius.circular(30),
                 boxShadow: [
@@ -543,25 +671,17 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 20),
 
-            // Divider "atau"
             Row(
               children: [
-                Expanded(
-                  child: Divider(color: Colors.grey.shade300),
-                ),
+                Expanded(child: Divider(color: Colors.grey.shade300)),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
                     'atau',
-                    style: TextStyle(
-                      color: Colors.grey.shade500,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
                   ),
                 ),
-                Expanded(
-                  child: Divider(color: Colors.grey.shade300),
-                ),
+                Expanded(child: Divider(color: Colors.grey.shade300)),
               ],
             ),
             const SizedBox(height: 18),
@@ -595,16 +715,12 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 22),
 
-            // Footer Belum Punya Akun
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
                   'Belum punya akun? ',
-                  style: TextStyle(
-                    color: Colors.grey.shade700,
-                    fontSize: 13.5,
-                  ),
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13.5),
                 ),
                 GestureDetector(
                   onTap: () {
@@ -636,9 +752,7 @@ class _LoginScreenState extends State<LoginScreen>
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          const Positioned.fill(
-            child: AnimatedAuthBackground(),
-          ),
+          const Positioned.fill(child: AnimatedAuthBackground()),
 
           SafeArea(
             child: LayoutBuilder(
@@ -670,8 +784,9 @@ class _LoginScreenState extends State<LoginScreen>
                                   child: IconButton(
                                     onPressed: () => Navigator.pop(context),
                                     style: IconButton.styleFrom(
-                                      backgroundColor: Colors.white
-                                          .withValues(alpha: 0.85),
+                                      backgroundColor: Colors.white.withValues(
+                                        alpha: 0.85,
+                                      ),
                                     ),
                                     icon: const Icon(
                                       Icons.arrow_back_ios_new_rounded,
@@ -687,16 +802,22 @@ class _LoginScreenState extends State<LoginScreen>
                             // Logo Tulisan UNTALK
                             ShaderMask(
                               blendMode: BlendMode.srcIn,
-                              shaderCallback: (bounds) => const LinearGradient(
-                                colors: [
-                                  Color(0xFFAB1FCA),
-                                  Color(0xFFF87572),
-                                ],
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                              ).createShader(
-                                Rect.fromLTWH(0, 0, bounds.width, bounds.height),
-                              ),
+                              shaderCallback: (bounds) =>
+                                  const LinearGradient(
+                                    colors: [
+                                      Color(0xFFAB1FCA),
+                                      Color(0xFFF87572),
+                                    ],
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                  ).createShader(
+                                    Rect.fromLTWH(
+                                      0,
+                                      0,
+                                      bounds.width,
+                                      bounds.height,
+                                    ),
+                                  ),
                               child: Text(
                                 'UNTALK',
                                 style: TextStyle(
