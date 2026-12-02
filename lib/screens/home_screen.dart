@@ -1,11 +1,16 @@
-import 'package:flutter/material.dart';
 
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
+
+import '../components/feed_list.dart';
 import '../components/storybar.dart';
 import '../models/post_model.dart';
 import '../widgets/posts/create_post_box.dart';
-import '../widgets/posts/post_tile.dart';
-
-import '../components/feed_list.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,43 +22,359 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final List<PostModel> _posts = [];
 
-  final String _currentUserId = 'user_001';
-  final String _currentUserName = 'Azzarqy';
+  final ImagePicker _picker = ImagePicker();
 
-  void _addPost(String content) {
-    final newPost = PostModel(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      userId: _currentUserId,
-      userName: _currentUserName,
-      content: content,
-      createdAt: DateTime.now(),
-    );
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-    setState(() {
-      _posts.insert(0, newPost);
-    });
+  String? _selectedImagePath;
+
+  bool _isPickingPhoto = false;
+  bool _isUploading = false;
+  bool _isLoadingPosts = true;
+
+  User? get _currentUser => _auth.currentUser;
+
+  String get _currentUserName {
+    final name = _currentUser?.displayName;
+
+    return name != null && name.trim().isNotEmpty
+        ? name
+        : 'Pengguna';
   }
 
-  void _toggleLike(PostModel post) {
-    setState(() {
-      final index = _posts.indexWhere((item) => item.id == post.id);
+  String? get _currentUserAvatar => _currentUser?.photoURL;
 
-      if (index == -1) return;
+  CollectionReference<Map<String, dynamic>> get _userLikedPosts {
+    return _firestore
+        .collection('users')
+        .doc(_currentUser!.uid)
+        .collection('likedPosts');
+  }
 
-      final currentPost = _posts[index];
+  CollectionReference<Map<String, dynamic>> get _userSavedPosts {
+    return _firestore
+        .collection('users')
+        .doc(_currentUser!.uid)
+        .collection('savedPosts');
+  }
 
-      _posts[index] = currentPost.copyWith(
-        isLiked: !currentPost.isLiked,
-        likeCount: currentPost.isLiked
-            ? currentPost.likeCount - 1
-            : currentPost.likeCount + 1,
+  @override
+  void initState() {
+    super.initState();
+    _loadPosts();
+  }
+
+  // Mengambil postingan beserta status Like dan Save pengguna
+  Future<void> _loadPosts() async {
+    try {
+      final snapshot = await _firestore
+          .collection('posts')
+          .orderBy('createdAt', descending: true)
+          .get();
+
+      final user = _currentUser;
+
+      Set<String> likedPostIds = {};
+      Set<String> savedPostIds = {};
+
+      if (user != null) {
+        final results = await Future.wait([
+          _userLikedPosts.get(),
+          _userSavedPosts.get(),
+        ]);
+
+        likedPostIds = results[0].docs
+            .map((doc) => doc.id)
+            .toSet();
+
+        savedPostIds = results[1].docs
+            .map((doc) => doc.id)
+            .toSet();
+      }
+
+      final loadedPosts = snapshot.docs.map((doc) {
+        return PostModel.fromMap(
+          doc.id,
+          doc.data(),
+          isLiked: likedPostIds.contains(doc.id),
+          isSaved: savedPostIds.contains(doc.id),
+        );
+      }).toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        _posts
+          ..clear()
+          ..addAll(loadedPosts);
+
+        _isLoadingPosts = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() => _isLoadingPosts = false);
+
+      _showMessage('Gagal mengambil postingan: $error');
+    }
+  }
+
+  // Mengompres foto dan mengubahnya menjadi Base64
+  Future<String?> _convertImageToBase64(String imagePath) async {
+    final compressedBytes =
+        await FlutterImageCompress.compressWithFile(
+      imagePath,
+      minWidth: 800,
+      minHeight: 800,
+      quality: 50,
+      format: CompressFormat.jpeg,
+    );
+
+    if (compressedBytes == null) {
+      throw Exception('Foto gagal dikompres.');
+    }
+
+    final base64Image = base64Encode(compressedBytes);
+
+    if (base64Image.length > 850000) {
+      throw Exception(
+        'Ukuran foto masih terlalu besar. '
+        'Silakan pilih foto yang lebih kecil.',
       );
-    });
+    }
+
+    return base64Image;
+  }
+
+  // Membuat postingan dan menyimpannya ke Firestore
+  Future<void> _addPost(
+    String content,
+    String? imagePath,
+  ) async {
+    final user = _currentUser;
+
+    if (user == null) {
+      _showMessage('Silakan login terlebih dahulu.');
+      throw Exception('Pengguna belum login.');
+    }
+
+    if (content.trim().isEmpty && imagePath == null) {
+      return;
+    }
+
+    setState(() => _isUploading = true);
+
+    try {
+      String? imageBase64;
+
+      if (imagePath != null) {
+        imageBase64 = await _convertImageToBase64(imagePath);
+      }
+
+      final post = PostModel(
+        id: '',
+        userId: user.uid,
+        userName: _currentUserName,
+        avatarUrl: _currentUserAvatar,
+        content: content.trim(),
+        imageBase64: imageBase64,
+        createdAt: DateTime.now(),
+      );
+
+      final document = await _firestore
+          .collection('posts')
+          .add(post.toMap());
+
+      if (!mounted) return;
+
+      setState(() {
+        _posts.insert(
+          0,
+          PostModel(
+            id: document.id,
+            userId: post.userId,
+            userName: post.userName,
+            avatarUrl: post.avatarUrl,
+            content: post.content,
+            imageBase64: post.imageBase64,
+            createdAt: post.createdAt,
+          ),
+        );
+
+        _selectedImagePath = null;
+      });
+
+      _showMessage('Postingan berhasil dibagikan!');
+    } catch (error) {
+      if (!mounted) return;
+
+      _showMessage('Gagal membuat postingan: $error');
+      rethrow;
+    } finally {
+      if (mounted) {
+        setState(() => _isUploading = false);
+      }
+    }
+  }
+
+  // Memilih foto dari galeri
+  Future<void> _pickPostImage() async {
+    setState(() => _isPickingPhoto = true);
+
+    try {
+      final image = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+
+      if (!mounted) return;
+
+      if (image != null) {
+        setState(() {
+          _selectedImagePath = image.path;
+        });
+      }
+    } catch (error) {
+      if (!mounted) return;
+
+      _showMessage('Gagal memilih foto: $error');
+    } finally {
+      if (mounted) {
+        setState(() => _isPickingPhoto = false);
+      }
+    }
+  }
+
+  // Like dan Unlike dengan penyimpanan Firestore
+  Future<void> _toggleLike(PostModel post) async {
+    final user = _currentUser;
+
+    if (user == null) {
+      _showMessage('Silakan login terlebih dahulu.');
+      return;
+    }
+
+    final postRef = _firestore
+        .collection('posts')
+        .doc(post.id);
+
+    final likedRef = _userLikedPosts.doc(post.id);
+
+    try {
+      final isLikedNow = await _firestore.runTransaction<bool>(
+        (transaction) async {
+          final postSnapshot = await transaction.get(postRef);
+          final likedSnapshot = await transaction.get(likedRef);
+
+          if (!postSnapshot.exists) {
+            throw Exception('Postingan tidak ditemukan.');
+          }
+
+          final currentCount =
+              (postSnapshot.data()?['likeCount'] as num?)
+                      ?.toInt() ??
+                  0;
+
+          if (likedSnapshot.exists) {
+            transaction.delete(likedRef);
+
+            transaction.update(postRef, {
+              'likeCount': currentCount > 0
+                  ? currentCount - 1
+                  : 0,
+            });
+
+            return false;
+          } else {
+            transaction.set(likedRef, {
+              'postId': post.id,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+
+            transaction.update(postRef, {
+              'likeCount': currentCount + 1,
+            });
+
+            return true;
+          }
+        },
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        final index = _posts.indexWhere(
+          (item) => item.id == post.id,
+        );
+
+        if (index == -1) return;
+
+        final current = _posts[index];
+
+        _posts[index] = current.copyWith(
+          isLiked: isLikedNow,
+          likeCount: isLikedNow
+              ? current.likeCount + 1
+              : (current.likeCount - 1).clamp(0, 1 << 31),
+        );
+      });
+    } catch (error) {
+      _showMessage('Gagal memperbarui Like: $error');
+    }
+  }
+
+  // Save dan Unsave dengan penyimpanan Firestore
+  Future<void> _toggleSave(PostModel post) async {
+    final user = _currentUser;
+
+    if (user == null) {
+      _showMessage('Silakan login terlebih dahulu.');
+      return;
+    }
+
+    final savedRef = _userSavedPosts.doc(post.id);
+
+    try {
+      final isSavedNow = await _firestore.runTransaction<bool>(
+        (transaction) async {
+          final savedSnapshot = await transaction.get(savedRef);
+
+          if (savedSnapshot.exists) {
+            transaction.delete(savedRef);
+            return false;
+          } else {
+            transaction.set(savedRef, {
+              'postId': post.id,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+
+            return true;
+          }
+        },
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        final index = _posts.indexWhere(
+          (item) => item.id == post.id,
+        );
+
+        if (index == -1) return;
+
+        _posts[index] = _posts[index].copyWith(
+          isSaved: isSavedNow,
+        );
+      });
+    } catch (error) {
+      _showMessage('Gagal memperbarui Save: $error');
+    }
   }
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+      SnackBar(content: Text(message)),
     );
   }
 
@@ -73,24 +394,54 @@ class _HomeScreenState extends State<HomeScreen> {
             color: Colors.black,
           ),
         ),
-        actions: [
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.favorite_border, color: Colors.black),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 12),
+            child: Icon(
+              Icons.favorite_border,
+              color: Colors.black,
+            ),
           ),
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.chat_bubble_outline, color: Colors.black),
-          ),
-          const SizedBox(width: 8),
         ],
       ),
 
       body: Column(
         children: [
           const Storybar(),
-          const Divider(height: 1, thickness: 0.5, color: Color(0xFFEEEEEE)),
-          const Expanded(child: FeedList()),
+
+          const Divider(
+            height: 1,
+            thickness: 0.5,
+            color: Color(0xFFEEEEEE),
+          ),
+
+          CreatePostBox(
+            userName: _currentUserName,
+            avatarUrl: _currentUserAvatar,
+            onPost: _addPost,
+            onPhotoTap: _pickPostImage,
+            selectedImagePath: _selectedImagePath,
+            onRemovePhoto: () {
+              setState(() {
+                _selectedImagePath = null;
+              });
+            },
+            isPickingPhoto: _isPickingPhoto,
+            isUploading: _isUploading,
+          ),
+
+          Expanded(
+            child: _isLoadingPosts
+                ? const Center(
+                    child: CircularProgressIndicator(),
+                  )
+                : FeedList(
+                    posts: _posts,
+                    onLike: _toggleLike,
+                    onSave: _toggleSave,
+                    currentUserName: _currentUserName,
+                  ),
+          ),
         ],
       ),
     );

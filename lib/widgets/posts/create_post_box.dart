@@ -1,200 +1,244 @@
-  import 'package:flutter/material.dart';
 
-  class CreatePostBox extends StatefulWidget {
-    final String userName;
-    final String? avatarUrl;
-    final ValueChanged<String> onPost;
+import 'dart:io';
 
-    final VoidCallback? onPhotoTap;
-    final VoidCallback? onVideoTap;
-    final VoidCallback? onFeelingTap;
+import 'package:flutter/material.dart';
 
-    const CreatePostBox({
-      super.key,
-      required this.userName,
-      required this.onPost,
-      this.avatarUrl,
-      this.onPhotoTap,
-      this.onVideoTap,
-      this.onFeelingTap,
-    });
+class CreatePostBox extends StatefulWidget {
+  final String userName;
+  final String? avatarUrl;
+  final Future<void> Function(String content, String? imagePath) onPost;
+  final VoidCallback? onPhotoTap;
+  final bool isPickingPhoto;
+  final bool isUploading;
+  final String? selectedImagePath;
+  final VoidCallback? onRemovePhoto;
 
-    @override
-    State<CreatePostBox> createState() => _CreatePostBoxState();
+  const CreatePostBox({
+    super.key,
+    required this.userName,
+    required this.onPost,
+    this.avatarUrl,
+    this.onPhotoTap,
+    this.isPickingPhoto = false,
+    this.isUploading = false,
+    this.selectedImagePath,
+    this.onRemovePhoto,
+  });
+
+  @override
+  State<CreatePostBox> createState() => _CreatePostBoxState();
+}
+
+class _CreatePostBoxState extends State<CreatePostBox> {
+  final TextEditingController _controller = TextEditingController();
+
+  bool get _canPost =>
+      !widget.isUploading &&
+      !widget.isPickingPhoto &&
+      (_controller.text.trim().isNotEmpty ||
+          widget.selectedImagePath != null);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
-  class _CreatePostBoxState extends State<CreatePostBox> {
-    final TextEditingController _postController = TextEditingController();
+  Future<void> _submit() async {
+    if (!_canPost) return;
 
-    bool get _hasText => _postController.text.trim().isNotEmpty;
+    final content = _controller.text.trim();
+    final imagePath = widget.selectedImagePath;
 
-    @override
-    void dispose() {
-      _postController.dispose();
-      super.dispose();
-    }
+    try {
+      await widget.onPost(content, imagePath);
 
-    void _submitPost() {
-      final content = _postController.text.trim();
+      if (!mounted) return;
 
-      if (content.isEmpty) return;
-
-      widget.onPost(content);
-
-      _postController.clear();
-
+      _controller.clear();
+      FocusScope.of(context).unfocus();
       setState(() {});
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal membuat postingan: $error'),
+        ),
+      );
     }
+  }
 
-    @override
-    Widget build(BuildContext context) {
-      return Card(
-        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        color: Colors.white,
-        elevation: 1,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // User profile and text input
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 21,
-                    backgroundColor: const Color(0xFF1877F2),
-                    backgroundImage: widget.avatarUrl != null
-                        ? NetworkImage(widget.avatarUrl!)
-                        : null,
-                    child: widget.avatarUrl == null
-                        ? Text(
-                            widget.userName.isNotEmpty
-                                ? widget.userName[0].toUpperCase()
-                                : 'U',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: 10),
-
-                  Expanded(
-                    child: TextField(
-                      controller: _postController,
-                      minLines: 1,
-                      maxLines: 4,
-                      textCapitalization: TextCapitalization.sentences,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        hintText: "What's on your mind, ${widget.userName}?",
-                        hintStyle: const TextStyle(
-                          color: Color(0xFF65676B),
-                          fontSize: 14,
-                        ),
-                        filled: true,
-                        fillColor: const Color(0xFFF0F2F5),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide.none,
-                        ),
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 8,
+      ),
+      color: Colors.white,
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 21,
+                  backgroundColor: const Color(0xFF1877F2),
+                  backgroundImage: widget.avatarUrl != null
+                      ? NetworkImage(widget.avatarUrl!)
+                      : null,
+                  child: widget.avatarUrl == null
+                      ? Text(
+                          widget.userName.isEmpty
+                              ? 'U'
+                              : widget.userName[0].toUpperCase(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                          ),
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    minLines: 1,
+                    maxLines: 4,
+                    textCapitalization: TextCapitalization.sentences,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText:
+                          "What's on your mind, ${widget.userName}?",
+                      filled: true,
+                      fillColor: const Color(0xFFF0F2F5),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
                       ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 12),
-              const Divider(height: 1),
-              const SizedBox(height: 8),
-
-              // Action buttons
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildActionButton(
-                    icon: Icons.videocam,
-                    label: 'Live video',
-                    color: const Color(0xFFF3425F),
-                    onTap: widget.onVideoTap,
-                  ),
-
-                  _buildActionButton(
-                    icon: Icons.photo_library,
-                    label: 'Photo',
-                    color: const Color(0xFF45BD62),
-                    onTap: widget.onPhotoTap,
-                  ),
-
-                  _buildActionButton(
-                    icon: Icons.emoji_emotions,
-                    label: 'Feeling',
-                    color: const Color(0xFFF7B928),
-                    onTap: widget.onFeelingTap,
-                  ),
-                ],
-              ),
-
-              // Post button appears when user types
-              if (_hasText) ...[
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _submitPost,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1877F2),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(25),
+                        borderSide: BorderSide.none,
                       ),
-                    ),
-                    child: const Text(
-                      'Post',
-                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),
               ],
-            ],
-          ),
-        ),
-      );
-    }
+            ),
 
-    Widget _buildActionButton({
-      required IconData icon,
-      required String label,
-      required Color color,
-      VoidCallback? onTap,
-    }) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
-          child: Row(
-            children: [
-              Icon(icon, color: color, size: 21),
-              const SizedBox(width: 5),
+            if (widget.selectedImagePath != null) ...[
+              const SizedBox(height: 10),
+              Stack(
+                alignment: Alignment.topRight,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.file(
+                      File(widget.selectedImagePath!),
+                      width: double.infinity,
+                      height: 190,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          height: 190,
+                          width: double.infinity,
+                          color: Colors.grey.shade200,
+                          alignment: Alignment.center,
+                          child: const Text(
+                            'Gagal menampilkan foto',
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: widget.isUploading
+                        ? null
+                        : widget.onRemovePhoto,
+                    icon: const Icon(
+                      Icons.cancel,
+                      color: Colors.white,
+                    ),
+                    tooltip: 'Remove photo',
+                  ),
+                ],
+              ),
+            ],
+
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                TextButton.icon(
+                  onPressed:
+                      widget.isPickingPhoto || widget.isUploading
+                          ? null
+                          : widget.onPhotoTap,
+                  icon: const Icon(
+                    Icons.photo_library,
+                    color: Color(0xFF45BD62),
+                  ),
+                  label: const Text('Photo'),
+                ),
+                TextButton.icon(
+                  onPressed: null,
+                  icon: const Icon(
+                    Icons.videocam,
+                    color: Color(0xFFF3425F),
+                  ),
+                  label: const Text('Live video'),
+                ),
+                TextButton.icon(
+                  onPressed: null,
+                  icon: const Icon(
+                    Icons.emoji_emotions,
+                    color: Color(0xFFF7B928),
+                  ),
+                  label: const Text('Feeling'),
+                ),
+              ],
+            ),
+
+            if (widget.isPickingPhoto || widget.isUploading) ...[
+              const SizedBox(height: 8),
+              const LinearProgressIndicator(),
+              const SizedBox(height: 4),
               Text(
-                label,
-                style: const TextStyle(
-                  color: Color(0xFF65676B),
+                widget.isUploading
+                    ? 'Menyimpan postingan...'
+                    : 'Memilih foto...',
+                style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w500,
+                  color: Colors.grey.shade600,
                 ),
               ),
             ],
-          ),
+
+            if (_canPost) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1877F2),
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('Post'),
+                ),
+              ),
+            ],
+          ],
         ),
-      );
-    }
+      ),
+    );
   }
+}

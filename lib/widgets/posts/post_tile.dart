@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../models/post_model.dart';
-import 'reaction_button.dart';
 import 'comment_section.dart';
 
 class PostTile extends StatefulWidget {
