@@ -12,6 +12,7 @@ class _AnimatedAuthBackgroundState extends State<AnimatedAuthBackground>
     with SingleTickerProviderStateMixin {
   late final PageController _pageController;
   late final AnimationController _zoomController;
+  late final Animation<double> _scaleAnimation;
   Timer? _slideTimer;
   int _currentPage = 0;
   bool _didPrecache = false;
@@ -32,6 +33,10 @@ class _AnimatedAuthBackgroundState extends State<AnimatedAuthBackground>
       vsync: this,
       duration: const Duration(seconds: 12),
     )..repeat(reverse: true);
+
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.05).animate(
+      CurvedAnimation(parent: _zoomController, curve: Curves.easeInOut),
+    );
 
     _slideTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (_pageController.hasClients) {
@@ -70,16 +75,9 @@ class _AnimatedAuthBackgroundState extends State<AnimatedAuthBackground>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          AnimatedBuilder(
-            animation: _zoomController,
-            builder: (context, child) {
-              final double scale = 1.0 + (_zoomController.value * 0.05);
-              return Transform.scale(
-                scale: scale,
-                filterQuality: FilterQuality.medium,
-                child: child,
-              );
-            },
+          ScaleTransition(
+            scale: _scaleAnimation,
+            filterQuality: FilterQuality.medium,
             child: PageView.builder(
               controller: _pageController,
               physics: const NeverScrollableScrollPhysics(),
@@ -91,8 +89,8 @@ class _AnimatedAuthBackgroundState extends State<AnimatedAuthBackground>
                   fit: BoxFit.cover,
                   cacheWidth: 720,
                   filterQuality: FilterQuality.medium,
-                  errorBuilder: (_, __, ___) => Container(
-                    decoration: const BoxDecoration(
+                  errorBuilder: (_, __, ___) => const DecoratedBox(
+                    decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,

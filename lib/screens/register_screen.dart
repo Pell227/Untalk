@@ -36,7 +36,7 @@ class _RegisterScreenState extends State<RegisterScreen>
     super.initState();
     _transitionController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 850),
     );
 
     _glideAnimation = CurvedAnimation(
@@ -44,7 +44,7 @@ class _RegisterScreenState extends State<RegisterScreen>
       curve: Curves.easeOutCubic,
     );
 
-    Future.delayed(const Duration(milliseconds: 180), () {
+    Future.delayed(const Duration(milliseconds: 150), () {
       if (mounted) {
         _transitionController.forward();
       }
@@ -158,7 +158,7 @@ class _RegisterScreenState extends State<RegisterScreen>
         onTap: _isLoading ? null : onTap,
         borderRadius: BorderRadius.circular(30),
         child: Container(
-          height: 48,
+          height: 44,
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(30),
@@ -180,7 +180,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                 label,
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
-                  fontSize: 14,
+                  fontSize: 13.5,
                   color: Colors.black87,
                 ),
               ),
@@ -200,19 +200,19 @@ class _RegisterScreenState extends State<RegisterScreen>
     TextInputType keyboardType = TextInputType.text,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14.0),
+      padding: const EdgeInsets.only(bottom: 10.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
             style: const TextStyle(
-              fontSize: 13.5,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: Colors.black87,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           TextFormField(
             controller: controller,
             obscureText: isPassword && !_isPasswordVisible,
@@ -224,17 +224,18 @@ class _RegisterScreenState extends State<RegisterScreen>
             },
             decoration: InputDecoration(
               hintText: hintText,
-              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+              hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13.5),
               prefixIcon: Icon(
                 prefixIcon,
                 color: Colors.grey.shade700,
-                size: 20,
+                size: 19,
               ),
               filled: true,
               fillColor: const Color(0xFFF8F6FB),
+              isDense: true,
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 14,
+                horizontal: 14,
+                vertical: 11,
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -258,7 +259,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                             ? Icons.visibility
                             : Icons.visibility_off,
                         color: Colors.black87,
-                        size: 20,
+                        size: 19,
                       ),
                       onPressed: () {
                         setState(() {
@@ -287,11 +288,11 @@ class _RegisterScreenState extends State<RegisterScreen>
   Widget build(BuildContext context) {
     final Widget formPanel = Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(24, 26, 24, 44),
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.95),
         borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(34),
+          top: Radius.circular(32),
         ),
         boxShadow: [
           BoxShadow(
@@ -310,21 +311,21 @@ class _RegisterScreenState extends State<RegisterScreen>
               'Buat Akun Baru',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 19,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: Colors.black,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               'Daftar untuk melihat foto dan video dari temanmu',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 12.5,
                 color: Colors.grey.shade700,
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 14),
 
             _buildLabeledInput(
               label: 'Email',
@@ -362,11 +363,11 @@ class _RegisterScreenState extends State<RegisterScreen>
             ),
 
             if (_errorMessage != null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: 12,
+                  vertical: 10,
                 ),
                 decoration: BoxDecoration(
                   color: Colors.red.shade50,
@@ -382,7 +383,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                     Icon(
                       Icons.error_outline_rounded,
                       color: Colors.red.shade700,
-                      size: 20,
+                      size: 19,
                     ),
                     const SizedBox(width: 8),
                     Flexible(
@@ -391,7 +392,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: Colors.red.shade700,
-                          fontSize: 13.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -401,10 +402,11 @@ class _RegisterScreenState extends State<RegisterScreen>
               ),
             ],
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
 
+            // Tombol Pill Gradasi Daftar
             Container(
-              height: 52,
+              height: 48,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [
@@ -443,14 +445,14 @@ class _RegisterScreenState extends State<RegisterScreen>
                         'Daftar',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 15.5,
+                          fontSize: 15,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
               ),
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
 
             Row(
               children: [
@@ -463,7 +465,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                     'atau',
                     style: TextStyle(
                       color: Colors.grey.shade500,
-                      fontSize: 13,
+                      fontSize: 12.5,
                     ),
                   ),
                 ),
@@ -472,7 +474,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
 
             Row(
               children: [
@@ -482,7 +484,7 @@ class _RegisterScreenState extends State<RegisterScreen>
                     'G',
                     style: TextStyle(
                       fontWeight: FontWeight.w900,
-                      fontSize: 18,
+                      fontSize: 17,
                       color: Color(0xFFEA4335),
                     ),
                   ),
@@ -494,14 +496,14 @@ class _RegisterScreenState extends State<RegisterScreen>
                   icon: const Icon(
                     Icons.facebook,
                     color: Color(0xFF1877F2),
-                    size: 21,
+                    size: 20,
                   ),
                   onTap: () => _handleSocialRegister('Facebook'),
                 ),
               ],
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -537,7 +539,6 @@ class _RegisterScreenState extends State<RegisterScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 12),
           ],
         ),
       ),
@@ -564,14 +565,15 @@ class _RegisterScreenState extends State<RegisterScreen>
                       animation: _glideAnimation,
                       builder: (context, child) {
                         final t = _glideAnimation.value.clamp(0.0, 1.0);
-                        final double logoToFormGap = 65.0 * (1.0 - t) + 14.0;
-                        final double logoSize = 52.0 - (4.0 * t);
+                        final double logoToFormGap = 38.0 * (1.0 - t) + 10.0;
+                        final double logoSize = 48.0 - (4.0 * t);
 
                         return Column(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            SizedBox(height: 20.0 + (10.0 * t)),
+                            SizedBox(height: 12.0 + (6.0 * t)),
 
+                            // Logo Tulisan UNTALK
                             ShaderMask(
                               blendMode: BlendMode.srcIn,
                               shaderCallback: (bounds) => const LinearGradient(
