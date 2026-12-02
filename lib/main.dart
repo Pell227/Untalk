@@ -9,6 +9,7 @@ import 'components/navbar_anim.dart';
 import 'screens/profile.dart';
 import 'screens/home_screen.dart';
 import 'components/clapperboard.dart';
+import 'screens/chat_list.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,7 +51,7 @@ class _MainShellState extends State<MainShell> {
 
   final List<Widget> _pages = const [
     HomeScreen(),
-    Center(child: Text('Friends')),
+    ChatListScreen(),
     Center(child: Text('Search')),
     Center(child: Text('Reels')),
     ProfileScreen(),
