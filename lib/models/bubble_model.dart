@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 enum MessageStatus { sending, sent, delivered, read }
 
 class MessageModel {
@@ -19,6 +21,23 @@ class MessageModel {
     this.status = MessageStatus.sent,
     this.senderName,
   });
+
+  factory MessageModel.fromMap(
+    String id,
+    Map<String, dynamic> map, {
+    required String currentUid,
+    bool isPending = false,
+  }) {
+    final sentAt = map['sentAt'];
+
+    return MessageModel(
+      id: id,
+      text: map['text'] as String? ?? '',
+      isMine: map['senderId'] == currentUid,
+      sentAt: sentAt is Timestamp ? sentAt.toDate() : DateTime.now(),
+      status: isPending ? MessageStatus.sending : MessageStatus.sent,
+    );
+  }
 
   MessageModel copyWith({MessageStatus? status}) {
     return MessageModel(
