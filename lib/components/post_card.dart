@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -17,6 +16,7 @@ class PostCard extends StatefulWidget {
   final bool isOwner;
   final VoidCallback onLike;
   final VoidCallback onSave;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const PostCard({
@@ -26,6 +26,7 @@ class PostCard extends StatefulWidget {
     required this.isOwner,
     required this.onLike,
     required this.onSave,
+    required this.onEdit,
     required this.onDelete,
   });
 
@@ -428,6 +429,7 @@ class _PostCardState extends State<PostCard>
                 initial: initial,
                 profileImage: post.avatarUrl,
                 isOwner: widget.isOwner,
+                onEdit: widget.onEdit,
                 onDelete: widget.onDelete,
               ),
               if (hasMedia) _buildPostImages(isDark),

@@ -9,6 +9,7 @@ class FeedList extends StatelessWidget {
   final List<PostModel> posts;
   final ValueChanged<PostModel> onLike;
   final ValueChanged<PostModel> onSave;
+  final ValueChanged<PostModel> onEdit;
   final ValueChanged<PostModel> onDelete;
   final String currentUserName;
 
@@ -17,6 +18,7 @@ class FeedList extends StatelessWidget {
     required this.posts,
     required this.onLike,
     required this.onSave,
+    required this.onEdit,
     required this.onDelete,
     required this.currentUserName,
   });
@@ -59,6 +61,7 @@ class FeedList extends StatelessWidget {
               isOwner: isOwner,
               onLike: () => onLike(post),
               onSave: () => onSave(post),
+              onEdit: () => onEdit(post),
               onDelete: () => onDelete(post),
             );
           },

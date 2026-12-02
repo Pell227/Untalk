@@ -11,6 +11,8 @@ import '../services/supabase_storage_service.dart';
 import '../utils/theme_controller.dart';
 import '../widgets/posts/create_post_box.dart';
 import 'create_post_screen.dart';
+import 'create_story_screen.dart';
+import 'edit_post_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -207,13 +209,27 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showCreateMenu() {
-    final isDark = themeNotifier.value == ThemeMode.dark;
+  Future<void> _openCreateStory() async {
+    if (_currentUser == null) {
+      _showMessage('Silakan login terlebih dahulu.');
+      return;
+    }
 
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const CreateStoryScreen(),
+      ),
+    );
+  }
+
+  void _showCreateMenu() {
     showModalBottomSheet(
       context: context,
       backgroundColor:
-          isDark ? const Color(0xFF242526) : Colors.white,
+          themeNotifier.value == ThemeMode.dark
+              ? const Color(0xFF242526)
+              : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(20),
@@ -302,9 +318,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       onTap: () {
                         Navigator.pop(sheetContext);
-                        _showMessage(
-                          'Fitur pembuatan Story akan ditambahkan.',
-                        );
+                        _openCreateStory();
                       },
                     ),
                     ListTile(
@@ -472,6 +486,168 @@ class _HomeScreenState extends State<HomeScreen> {
       _showMessage('Gagal membuat postingan: $error');
       rethrow;
     }
+  }
+
+  Future<void> _editPost(
+    PostModel post,
+    String content,
+    List<Map<String, String>> existingMedia,
+    List<String> newMediaPaths,
+  ) async {
+    final user = _currentUser;
+
+    if (user == null) {
+      throw Exception('Silakan login terlebih dahulu.');
+    }
+
+    if (post.userId != user.uid) {
+      throw Exception('Kamu tidak memiliki izin mengedit post ini.');
+    }
+
+    if (content.trim().isEmpty &&
+        existingMedia.isEmpty &&
+        newMediaPaths.isEmpty) {
+      throw Exception('Post tidak boleh kosong.');
+    }
+
+    List<Map<String, String>> uploadedMedia = [];
+
+    try {
+      if (newMediaPaths.isNotEmpty) {
+        uploadedMedia = await _mediaService.uploadPostMedia(
+          mediaPaths: newMediaPaths,
+          authorId: user.uid,
+        );
+      }
+
+      final updatedMedia = [
+        ...existingMedia,
+        ...uploadedMedia,
+      ];
+
+      final imageUrls = updatedMedia
+          .where((item) => item['type'] == 'image')
+          .map((item) => item['url']!)
+          .toList();
+
+      final retainedUrls = updatedMedia
+          .map((item) => item['url'])
+          .whereType<String>()
+          .toSet();
+
+      final removedUrls = <String>{};
+
+      for (final item in post.media) {
+        final url = item['url'];
+
+        if (url != null &&
+            url.isNotEmpty &&
+            !retainedUrls.contains(url)) {
+          removedUrls.add(url);
+        }
+      }
+
+      for (final url in post.imageUrls) {
+        if (url.isNotEmpty && !retainedUrls.contains(url)) {
+          removedUrls.add(url);
+        }
+      }
+
+      await _firestore
+          .collection('posts')
+          .doc(post.id)
+          .update({
+        'content': content.trim(),
+        'media': updatedMedia,
+        'imageUrls': imageUrls,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+
+      setState(() {
+        final index = _posts.indexWhere(
+          (item) => item.id == post.id,
+        );
+
+        if (index != -1) {
+          _posts[index] = _posts[index].copyWith(
+            content: content.trim(),
+            media: updatedMedia,
+            imageUrls: imageUrls,
+          );
+        }
+      });
+
+      if (removedUrls.isNotEmpty) {
+        try {
+          await _storageService.deleteMultipleMedia(
+            removedUrls.toList(),
+          );
+        } catch (error) {
+          _showMessage(
+            'Post berhasil diperbarui, tetapi sebagian media lama gagal dihapus.',
+          );
+          return;
+        }
+      }
+
+      _showMessage('Postingan berhasil diperbarui!');
+    } catch (error) {
+      if (uploadedMedia.isNotEmpty) {
+        try {
+          final uploadedUrls = uploadedMedia
+              .map((item) => item['url'])
+              .whereType<String>()
+              .toList();
+
+          await _storageService.deleteMultipleMedia(uploadedUrls);
+        } catch (_) {}
+      }
+
+      rethrow;
+    }
+  }
+
+  Future<void> _openEditPost(PostModel post) async {
+    final user = _currentUser;
+
+    if (user == null) {
+      _showMessage('Silakan login terlebih dahulu.');
+      return;
+    }
+
+    if (post.userId != user.uid) {
+      _showMessage('Kamu tidak memiliki izin mengedit post ini.');
+      return;
+    }
+
+    await _loadCurrentUserProfile();
+
+    if (!mounted) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EditPostScreen(
+          post: post,
+          userName: _currentUserName,
+          avatarUrl: _currentUserAvatar,
+          onSave: (
+            content,
+            existingMedia,
+            newMediaPaths,
+          ) {
+            return _editPost(
+              post,
+              content,
+              existingMedia,
+              newMediaPaths,
+            );
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _deletePost(PostModel post) async {
@@ -818,6 +994,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     posts: _posts,
                     onLike: _toggleLike,
                     onSave: _toggleSave,
+                    onEdit: _openEditPost,
                     onDelete: _deletePost,
                     currentUserName: _currentUserName,
                   ),
