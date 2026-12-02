@@ -113,9 +113,6 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _index = 0;
 
-  final int _friendRequests = 3;
-  final int _notifications = 12;
-
   Widget _buildBird(int itemCount) {
     const scale = 0.9;
 
@@ -150,11 +147,10 @@ class _MainShellState extends State<MainShell> {
         activeIcon: Icons.home_rounded,
         label: 'Home',
       ),
-      NavItem(
+      const NavItem(
         icon: Icons.people_outline_rounded,
         activeIcon: Icons.people_alt_rounded,
         label: 'Friends',
-        badgeCount: _friendRequests,
       ),
       const NavItem(
         icon: Icons.search_outlined,
@@ -173,7 +169,6 @@ class _MainShellState extends State<MainShell> {
         icon: Icons.person_outline_rounded,
         activeIcon: Icons.person_rounded,
         label: 'Menu',
-        badgeCount: _notifications,
         iconBuilder: (color, isActive) =>
             ProfileIcon(color: color, filled: isActive, play: isActive),
       ),

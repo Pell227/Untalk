@@ -21,10 +21,17 @@ class NotificationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
+    final isDark = theme.brightness == Brightness.dark;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.6);
     final n = notification;
 
     return Material(
-      color: n.isRead ? Colors.white : primary.withValues(alpha: 0.08),
+      color: n.isRead
+          ? theme.cardColor
+          : Color.alphaBlend(
+              primary.withValues(alpha: isDark ? 0.20 : 0.08),
+              theme.cardColor,
+            ),
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -38,14 +45,14 @@ class NotificationTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildMessage(),
+                    _buildMessage(context),
                     const SizedBox(height: 3),
                     Text(
                       _timeAgo(n.createdAt),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: n.isRead ? FontWeight.w400 : FontWeight.w600,
-                        color: n.isRead ? Colors.black54 : primary,
+                        color: n.isRead ? muted : primary,
                       ),
                     ),
                     if (n.type == NotificationType.friendRequest)
@@ -53,7 +60,7 @@ class NotificationTile extends StatelessWidget {
                   ],
                 ),
               ),
-              _buildTrailing(primary),
+              _buildTrailing(context, primary),
             ],
           ),
         ),
@@ -61,10 +68,15 @@ class NotificationTile extends StatelessWidget {
     );
   }
 
-  Widget _buildMessage() {
+  Widget _buildMessage(BuildContext context) {
     final n = notification;
-    const base = TextStyle(fontSize: 14.5, color: Colors.black87, height: 1.3);
-    const bold = TextStyle(fontWeight: FontWeight.w700, color: Colors.black);
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final base = TextStyle(
+      fontSize: 14.5,
+      color: onSurface.withValues(alpha: 0.87),
+      height: 1.3,
+    );
+    final bold = TextStyle(fontWeight: FontWeight.w700, color: onSurface);
 
     final hasPreview = n.preview != null && n.preview!.trim().isNotEmpty;
 
@@ -127,23 +139,26 @@ class NotificationTile extends StatelessWidget {
   }
 
   Widget _buildRequestArea(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    final isDark = theme.brightness == Brightness.dark;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.6);
 
     switch (notification.requestStatus) {
       case FriendRequestStatus.accepted:
-        return const Padding(
-          padding: EdgeInsets.only(top: 8),
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
           child: Text(
             'You are now friends',
-            style: TextStyle(fontSize: 13.5, color: Colors.black54),
+            style: TextStyle(fontSize: 13.5, color: muted),
           ),
         );
       case FriendRequestStatus.declined:
-        return const Padding(
-          padding: EdgeInsets.only(top: 8),
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
           child: Text(
             'Request removed',
-            style: TextStyle(fontSize: 13.5, color: Colors.black54),
+            style: TextStyle(fontSize: 13.5, color: muted),
           ),
         );
       case FriendRequestStatus.pending:
@@ -173,8 +188,10 @@ class NotificationTile extends StatelessWidget {
                 child: FilledButton(
                   onPressed: onDecline,
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFE4E6EB),
-                    foregroundColor: Colors.black87,
+                    backgroundColor: isDark
+                        ? const Color(0xFF3A3B3C)
+                        : const Color(0xFFE4E6EB),
+                    foregroundColor: theme.colorScheme.onSurface,
                     minimumSize: const Size.fromHeight(36),
                     padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
@@ -193,14 +210,18 @@ class NotificationTile extends StatelessWidget {
     }
   }
 
-  Widget _buildTrailing(Color primary) {
+  Widget _buildTrailing(BuildContext context, Color primary) {
+    final muted = Theme.of(context).colorScheme.onSurface.withValues(
+      alpha: 0.6,
+    );
+
     return Column(
       children: [
         IconButton(
           onPressed: onMore,
           tooltip: 'More options',
           visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.more_horiz, color: Colors.black54),
+          icon: Icon(Icons.more_horiz, color: muted),
         ),
         if (!notification.isRead)
           Container(
@@ -253,7 +274,10 @@ class _AvatarWithBadge extends StatelessWidget {
               decoration: BoxDecoration(
                 color: meta.color,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
+                border: Border.all(
+                  color: Theme.of(context).cardColor,
+                  width: 2,
+                ),
               ),
               child: Icon(meta.icon, size: 13, color: Colors.white),
             ),
