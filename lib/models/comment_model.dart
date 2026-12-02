@@ -1,3 +1,6 @@
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class CommentModel {
   final String id;
   final String userName;
@@ -11,23 +14,37 @@ class CommentModel {
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
-  factory CommentModel.fromMap(String id, Map<String, dynamic> map) {
+  factory CommentModel.fromMap(
+    String id,
+    Map<String, dynamic> map,
+  ) {
+    final timestamp = map['createdAt'];
+
+    DateTime date;
+
+    if (timestamp is Timestamp) {
+      date = timestamp.toDate();
+    } else if (timestamp is DateTime) {
+      date = timestamp;
+    } else if (timestamp is String) {
+      date = DateTime.tryParse(timestamp) ?? DateTime.now();
+    } else {
+      date = DateTime.now();
+    }
+
     return CommentModel(
       id: id,
-      userName: map['userName'] ?? '',
-      text: map['text'] ?? '',
-      createdAt: map['createdAt'] != null
-          ? DateTime.parse(map['createdAt'])
-          : DateTime.now(),
+      userName: map['userName'] as String? ?? '',
+      text: map['text'] as String? ?? '',
+      createdAt: date,
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
-      'id': id,
       'userName': userName,
       'text': text,
-      'createdAt': createdAt.toIso8601String(),
+      'createdAt': Timestamp.fromDate(createdAt),
     };
   }
 }

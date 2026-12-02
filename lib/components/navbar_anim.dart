@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/app_colors.dart';
 
 class AnimatedNavTransitionOverlay extends StatefulWidget {
   final int currentIndex;
@@ -57,7 +58,7 @@ class _AnimatedNavTransitionOverlayState
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = Theme.of(context).colorScheme.primary;
+    final activeColor = AppColors.primary;
 
     return LayoutBuilder(
       builder: (context, constraints) {

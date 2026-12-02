@@ -21,26 +21,22 @@ class _CommentSectionState extends State<CommentSection> {
   final TextEditingController _commentController = TextEditingController();
   final CommentService _commentService = CommentService();
 
-  void _addComment() {
-    Future<void> _addComment() async {
-      final text = _commentController.text.trim();
+  Future<void> _addComment() async {
+    final text = _commentController.text.trim();
+    if (text.isEmpty) return;
 
-      if (text.isEmpty) return;
-
-      _commentController.clear();
-
-      try {
-        await _commentService.addComment(
-          postId: widget.postId,
-          userName: widget.currentUserName,
-          text: text,
-        );
-      } catch (e) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed to add comment: $e')));
-      }
+    _commentController.clear();
+    try {
+      await _commentService.addComment(
+        postId: widget.postId,
+        userName: widget.currentUserName,
+        text: text,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to add comment: $e')),
+      );
     }
   }
 
