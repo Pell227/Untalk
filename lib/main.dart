@@ -5,12 +5,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'firebase_options.dart';
 
+// Components
 import 'components/navbar.dart';
 import 'components/navbar_anim.dart';
 import 'components/clapperboard.dart';
 import 'components/profileIcon.dart';
 import 'components/chat_bird.dart';
+import 'screens/friend_screen.dart';
 
+// Screens
 import 'screens/splash_screen.dart';
 import 'screens/profile.dart';
 import 'screens/home_screen.dart';
@@ -19,8 +22,8 @@ import 'screens/reels_screen.dart';
 import 'screens/chat_list.dart';
 import 'screens/search_screen.dart';
 
+// Models and Utils
 import 'models/chat_model.dart';
-
 import 'utils/chat_utils.dart';
 import 'utils/theme_controller.dart';
 
@@ -33,14 +36,30 @@ Future<void> main() async {
   // Initialize Firebase
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  // Initialize Supabase
-  await Supabase.initialize(
-    url: dotenv.env['SUPABASE_URL']!,
-    anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
-  );
+  // Get Supabase configuration
+  final supabaseUrl = dotenv.env['SUPABASE_URL'];
+  final supabaseKey = dotenv.env['SUPABASE_ANON_KEY'];
 
+  // Validate Supabase configuration
+  if (supabaseUrl == null ||
+      supabaseUrl.isEmpty ||
+      supabaseKey == null ||
+      supabaseKey.isEmpty) {
+    throw Exception(
+      'SUPABASE_URL atau SUPABASE_ANON_KEY belum dikonfigurasi di .env',
+    );
+  }
+
+  // Initialize Supabase
+  await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
+
+  // Run application
   runApp(const DemoApp());
 }
+
+// ==========================================
+// MAIN APPLICATION
+// ==========================================
 
 class DemoApp extends StatelessWidget {
   const DemoApp({super.key});
@@ -76,6 +95,10 @@ class DemoApp extends StatelessWidget {
   }
 }
 
+// ==========================================
+// MAIN NAVIGATION SHELL
+// ==========================================
+
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -89,13 +112,18 @@ class _MainShellState extends State<MainShell> {
   final int _friendRequests = 3;
   final int _notifications = 12;
 
-  final List<Widget> _pages = const [
-    HomeScreen(),
-    Center(child: Text('Friends')),
-    SearchScreen(),
-    ReelsScreen(),
-    ProfileScreen(),
+  // Main navigation pages
+  late final List<Widget> _pages = [
+    const HomeScreen(),
+    const Center(child: Text('Friends')),
+    const SearchScreen(),
+    const ReelsScreen(),
+    const ProfileScreen(),
   ];
+
+  // ==========================================
+  // CHAT BIRD
+  // ==========================================
 
   Widget _buildBird(int itemCount) {
     const scale = 0.9;
@@ -107,18 +135,26 @@ class _MainShellState extends State<MainShell> {
       bottom: 0,
       child: ValueListenableBuilder<List<ChatModel>>(
         valueListenable: chatsNotifier,
-        builder: (context, chats, _) => ChatBird(
-          scale: scale,
-          unreadCount: unreadMessageCount(chats),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ChatListScreen()),
-          ),
-          onLongPress: simulateIncomingMessage,
-        ),
+        builder: (context, chats, _) {
+          return ChatBird(
+            scale: scale,
+            unreadCount: unreadMessageCount(chats),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ChatListScreen()),
+              );
+            },
+            onLongPress: simulateIncomingMessage,
+          );
+        },
       ),
     );
   }
+
+  // ==========================================
+  // BUILD NAVIGATION
+  // ==========================================
 
   @override
   Widget build(BuildContext context) {
@@ -128,18 +164,21 @@ class _MainShellState extends State<MainShell> {
         activeIcon: Icons.home_rounded,
         label: 'Home',
       ),
+
       NavItem(
         icon: Icons.people_outline_rounded,
         activeIcon: Icons.people_alt_rounded,
         label: 'Friends',
         badgeCount: _friendRequests,
       ),
+
       const NavItem(
         icon: Icons.search_outlined,
         activeIcon: Icons.search_rounded,
         label: 'Search',
         scanMotion: true,
       ),
+
       NavItem(
         icon: Icons.movie_outlined,
         activeIcon: Icons.movie_rounded,
@@ -147,6 +186,7 @@ class _MainShellState extends State<MainShell> {
         iconBuilder: (color, isActive) =>
             ClapperboardIcon(color: color, filled: isActive, play: isActive),
       ),
+
       NavItem(
         icon: Icons.person_outline_rounded,
         activeIcon: Icons.person_rounded,
@@ -162,9 +202,13 @@ class _MainShellState extends State<MainShell> {
         fit: StackFit.expand,
         children: [
           IndexedStack(index: _index, children: _pages),
+
+          // Floating Chat Bird
           _buildBird(items.length),
         ],
       ),
+
+      // Bottom Navigation Bar
       bottomNavigationBar: SafeArea(
         top: false,
         child: AnimatedNavTransitionOverlay(
@@ -173,7 +217,11 @@ class _MainShellState extends State<MainShell> {
           child: AppBottomNavBar(
             currentIndex: _index,
             items: items,
-            onTap: (i) => setState(() => _index = i),
+            onTap: (i) {
+              setState(() {
+                _index = i;
+              });
+            },
           ),
         ),
       ),

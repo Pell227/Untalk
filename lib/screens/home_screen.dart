@@ -1,17 +1,15 @@
-import 'dart:convert';
-
-import 'package:facebook/screens/chat_list.dart';
 import 'package:facebook/screens/notification.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter_image_compress/flutter_image_compress.dart';
 
 import '../components/feed_list.dart';
 import '../components/storybar.dart';
 import '../models/post_model.dart';
+import '../services/media_firestore_service.dart';
+import '../services/supabase_storage_service.dart';
 import '../widgets/posts/create_post_box.dart';
+import 'create_post_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,15 +21,13 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final List<PostModel> _posts = [];
 
-  final ImagePicker _picker = ImagePicker();
-
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  String? _selectedImagePath;
+  final MediaFirestoreService _mediaService = MediaFirestoreService();
+  final SupabaseStorageService _storageService =
+      SupabaseStorageService();
 
-  bool _isPickingPhoto = false;
-  bool _isUploading = false;
   bool _isLoadingPosts = true;
 
   User? get _currentUser => _auth.currentUser;
@@ -39,7 +35,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String get _currentUserName {
     final name = _currentUser?.displayName;
 
-    return name != null && name.trim().isNotEmpty ? name : 'Pengguna';
+    return name != null && name.trim().isNotEmpty
+        ? name
+        : 'Pengguna';
   }
 
   String? get _currentUserAvatar => _currentUser?.photoURL;
@@ -64,7 +62,140 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadPosts();
   }
 
-  // Mengambil postingan beserta status Like dan Save pengguna
+  Future<void> _openCreatePost() async {
+    final user = _currentUser;
+
+    if (user == null) {
+      _showMessage('Silakan login terlebih dahulu.');
+      return;
+    }
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CreatePostScreen(
+          userName: _currentUserName,
+          avatarUrl: _currentUserAvatar,
+          onPost: _addPost,
+        ),
+      ),
+    );
+  }
+
+  void _showCreateMenu() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(20),
+        ),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Buat Konten',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFE8F0FE),
+                    child: Icon(
+                      Icons.grid_on,
+                      color: Color(0xFF1877F2),
+                    ),
+                  ),
+                  title: const Text(
+                    'Post',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Bagikan foto dan cerita kamu',
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _openCreatePost();
+                  },
+                ),
+                ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFE8F5E9),
+                    child: Icon(
+                      Icons.add_photo_alternate,
+                      color: Color(0xFF45BD62),
+                    ),
+                  ),
+                  title: const Text(
+                    'Story',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Bagikan momen selama 24 jam',
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _showMessage(
+                      'Fitur pembuatan Story akan ditambahkan.',
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFFCE8EC),
+                    child: Icon(
+                      Icons.video_library,
+                      color: Color(0xFFF3425F),
+                    ),
+                  ),
+                  title: const Text(
+                    'Reel',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Bagikan video pendek',
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _showMessage(
+                      'Fitur Reel akan ditambahkan.',
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _loadPosts() async {
     try {
       final snapshot = await _firestore
@@ -83,9 +214,11 @@ class _HomeScreenState extends State<HomeScreen> {
           _userSavedPosts.get(),
         ]);
 
-        likedPostIds = results[0].docs.map((doc) => doc.id).toSet();
+        likedPostIds =
+            results[0].docs.map((doc) => doc.id).toSet();
 
-        savedPostIds = results[1].docs.map((doc) => doc.id).toSet();
+        savedPostIds =
+            results[1].docs.map((doc) => doc.id).toSet();
       }
 
       final loadedPosts = snapshot.docs.map((doc) {
@@ -109,38 +242,18 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (error) {
       if (!mounted) return;
 
-      setState(() => _isLoadingPosts = false);
+      setState(() {
+        _isLoadingPosts = false;
+      });
 
       _showMessage('Gagal mengambil postingan: $error');
     }
   }
 
-  Future<String?> _convertImageToBase64(String imagePath) async {
-    final compressedBytes = await FlutterImageCompress.compressWithFile(
-      imagePath,
-      minWidth: 800,
-      minHeight: 800,
-      quality: 50,
-      format: CompressFormat.jpeg,
-    );
-
-    if (compressedBytes == null) {
-      throw Exception('Foto gagal dikompres.');
-    }
-
-    final base64Image = base64Encode(compressedBytes);
-
-    if (base64Image.length > 850000) {
-      throw Exception(
-        'Ukuran foto masih terlalu besar. '
-        'Silakan pilih foto yang lebih kecil.',
-      );
-    }
-
-    return base64Image;
-  }
-
-  Future<void> _addPost(String content, String? imagePath) async {
+  Future<void> _addPost(
+    String content,
+    List<String> mediaPaths,
+  ) async {
     final user = _currentUser;
 
     if (user == null) {
@@ -148,18 +261,23 @@ class _HomeScreenState extends State<HomeScreen> {
       throw Exception('Pengguna belum login.');
     }
 
-    if (content.trim().isEmpty && imagePath == null) {
+    if (content.trim().isEmpty && mediaPaths.isEmpty) {
       return;
     }
 
-    setState(() => _isUploading = true);
-
     try {
-      String? imageBase64;
+      final List<Map<String, String>> uploadedMedia =
+          mediaPaths.isEmpty
+              ? []
+              : await _mediaService.uploadPostMedia(
+                  mediaPaths: mediaPaths,
+                  authorId: user.uid,
+                );
 
-      if (imagePath != null) {
-        imageBase64 = await _convertImageToBase64(imagePath);
-      }
+      final imageUrls = uploadedMedia
+          .where((item) => item['type'] == 'image')
+          .map((item) => item['url']!)
+          .toList();
 
       final post = PostModel(
         id: '',
@@ -167,11 +285,14 @@ class _HomeScreenState extends State<HomeScreen> {
         userName: _currentUserName,
         avatarUrl: _currentUserAvatar,
         content: content.trim(),
-        imageBase64: imageBase64,
+        media: uploadedMedia,
+        imageUrls: imageUrls,
         createdAt: DateTime.now(),
       );
 
-      final document = await _firestore.collection('posts').add(post.toMap());
+      final document = await _firestore
+          .collection('posts')
+          .add(post.toMap());
 
       if (!mounted) return;
 
@@ -184,12 +305,14 @@ class _HomeScreenState extends State<HomeScreen> {
             userName: post.userName,
             avatarUrl: post.avatarUrl,
             content: post.content,
-            imageBase64: post.imageBase64,
+            media: post.media,
+            imageUrls: post.imageUrls,
             createdAt: post.createdAt,
+            likeCount: 0,
+            isLiked: false,
+            isSaved: false,
           ),
         );
-
-        _selectedImagePath = null;
       });
 
       _showMessage('Postingan berhasil dibagikan!');
@@ -198,42 +321,101 @@ class _HomeScreenState extends State<HomeScreen> {
 
       _showMessage('Gagal membuat postingan: $error');
       rethrow;
-    } finally {
-      if (mounted) {
-        setState(() => _isUploading = false);
-      }
     }
   }
 
-  // Memilih foto dari galeri
-  Future<void> _pickPostImage() async {
-    setState(() => _isPickingPhoto = true);
+  Future<void> _deletePost(PostModel post) async {
+    final user = _currentUser;
+
+    if (user == null) {
+      _showMessage('Silakan login terlebih dahulu.');
+      return;
+    }
+
+    if (post.userId != user.uid) {
+      _showMessage(
+        'Kamu tidak memiliki izin menghapus post ini.',
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Hapus Postingan?'),
+          content: const Text(
+            'Postingan ini akan dihapus secara permanen. '
+            'Kamu yakin ingin melanjutkan?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text(
+                'Hapus',
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) return;
 
     try {
-      final image = await _picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
+      final mediaUrls = <String>{};
+
+      for (final item in post.media) {
+        final url = item['url'];
+
+        if (url != null && url.trim().isNotEmpty) {
+          mediaUrls.add(url);
+        }
+      }
+
+      mediaUrls.addAll(
+        post.imageUrls.where((url) => url.trim().isNotEmpty),
       );
 
-      if (!mounted) return;
+      await _firestore
+          .collection('posts')
+          .doc(post.id)
+          .delete();
 
-      if (image != null) {
+      await _userLikedPosts.doc(post.id).delete();
+      await _userSavedPosts.doc(post.id).delete();
+
+      if (mounted) {
         setState(() {
-          _selectedImagePath = image.path;
+          _posts.removeWhere((item) => item.id == post.id);
         });
       }
-    } catch (error) {
-      if (!mounted) return;
 
-      _showMessage('Gagal memilih foto: $error');
-    } finally {
-      if (mounted) {
-        setState(() => _isPickingPhoto = false);
+      try {
+        await _storageService.deleteMultipleMedia(
+          mediaUrls.toList(),
+        );
+
+        _showMessage('Postingan berhasil dihapus.');
+      } catch (error) {
+        _showMessage(
+          'Post berhasil dihapus, tetapi sebagian media gagal dihapus dari Storage.',
+        );
       }
+    } catch (error) {
+      _showMessage('Gagal menghapus postingan: $error');
     }
   }
 
-  // Like dan Unlike dengan penyimpanan Firestore
   Future<void> _toggleLike(PostModel post) async {
     final user = _currentUser;
 
@@ -243,47 +425,53 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final postRef = _firestore.collection('posts').doc(post.id);
-
     final likedRef = _userLikedPosts.doc(post.id);
 
     try {
-      final isLikedNow = await _firestore.runTransaction<bool>((
-        transaction,
-      ) async {
-        final postSnapshot = await transaction.get(postRef);
-        final likedSnapshot = await transaction.get(likedRef);
+      final isLikedNow = await _firestore.runTransaction<bool>(
+        (transaction) async {
+          final postSnapshot = await transaction.get(postRef);
+          final likedSnapshot = await transaction.get(likedRef);
 
-        if (!postSnapshot.exists) {
-          throw Exception('Postingan tidak ditemukan.');
-        }
+          if (!postSnapshot.exists) {
+            throw Exception('Postingan tidak ditemukan.');
+          }
 
-        final currentCount =
-            (postSnapshot.data()?['likeCount'] as num?)?.toInt() ?? 0;
+          final currentCount =
+              (postSnapshot.data()?['likeCount'] as num?)
+                      ?.toInt() ??
+                  0;
 
-        if (likedSnapshot.exists) {
-          transaction.delete(likedRef);
+          if (likedSnapshot.exists) {
+            transaction.delete(likedRef);
 
-          transaction.update(postRef, {
-            'likeCount': currentCount > 0 ? currentCount - 1 : 0,
-          });
+            transaction.update(postRef, {
+              'likeCount': currentCount > 0
+                  ? currentCount - 1
+                  : 0,
+            });
 
-          return false;
-        } else {
-          transaction.set(likedRef, {
-            'postId': post.id,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
+            return false;
+          } else {
+            transaction.set(likedRef, {
+              'postId': post.id,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
 
-          transaction.update(postRef, {'likeCount': currentCount + 1});
+            transaction.update(postRef, {
+              'likeCount': currentCount + 1,
+            });
 
-          return true;
-        }
-      });
+            return true;
+          }
+        },
+      );
 
       if (!mounted) return;
 
       setState(() {
-        final index = _posts.indexWhere((item) => item.id == post.id);
+        final index =
+            _posts.indexWhere((item) => item.id == post.id);
 
         if (index == -1) return;
 
@@ -293,15 +481,16 @@ class _HomeScreenState extends State<HomeScreen> {
           isLiked: isLikedNow,
           likeCount: isLikedNow
               ? current.likeCount + 1
-              : (current.likeCount - 1).clamp(0, 1 << 31).toInt(),
+              : (current.likeCount - 1)
+                  .clamp(0, 1 << 31)
+                  .toInt(),
         );
       });
     } catch (error) {
-      _showMessage('Gagal memperbarui Like: $error');
+      _showMessage('Gagal memperbarui Love: $error');
     }
   }
 
-  // Save dan Unsave dengan penyimpanan Firestore
   Future<void> _toggleSave(PostModel post) async {
     final user = _currentUser;
 
@@ -313,32 +502,35 @@ class _HomeScreenState extends State<HomeScreen> {
     final savedRef = _userSavedPosts.doc(post.id);
 
     try {
-      final isSavedNow = await _firestore.runTransaction<bool>((
-        transaction,
-      ) async {
-        final savedSnapshot = await transaction.get(savedRef);
+      final isSavedNow = await _firestore.runTransaction<bool>(
+        (transaction) async {
+          final savedSnapshot = await transaction.get(savedRef);
 
-        if (savedSnapshot.exists) {
-          transaction.delete(savedRef);
-          return false;
-        } else {
-          transaction.set(savedRef, {
-            'postId': post.id,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
+          if (savedSnapshot.exists) {
+            transaction.delete(savedRef);
+            return false;
+          } else {
+            transaction.set(savedRef, {
+              'postId': post.id,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
 
-          return true;
-        }
-      });
+            return true;
+          }
+        },
+      );
 
       if (!mounted) return;
 
       setState(() {
-        final index = _posts.indexWhere((item) => item.id == post.id);
+        final index =
+            _posts.indexWhere((item) => item.id == post.id);
 
         if (index == -1) return;
 
-        _posts[index] = _posts[index].copyWith(isSaved: isSavedNow);
+        _posts[index] = _posts[index].copyWith(
+          isSaved: isSavedNow,
+        );
       });
     } catch (error) {
       _showMessage('Gagal memperbarui Save: $error');
@@ -346,18 +538,32 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF0F2F5),
-
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        centerTitle: true,
+        leading: IconButton(
+          onPressed: _showCreateMenu,
+          icon: const Icon(
+            Icons.add,
+            color: Colors.black,
+            size: 30,
+          ),
+          tooltip: 'Buat konten',
+        ),
         title: const Text(
           'Untalk',
           style: TextStyle(
@@ -371,46 +577,53 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const NotificationsScreen(),
+                ),
               );
             },
-            icon: const Icon(Icons.notifications_none, color: Colors.black),
+            icon: const Icon(
+              Icons.notifications_none,
+              color: Colors.black,
+            ),
           ),
         ],
       ),
-
-      body: Column(
-        children: [
-          const Storybar(),
-
-          const Divider(height: 1, thickness: 0.5, color: Color(0xFFEEEEEE)),
-
-          CreatePostBox(
-            userName: _currentUserName,
-            avatarUrl: _currentUserAvatar,
-            onPost: _addPost,
-            onPhotoTap: _pickPostImage,
-            selectedImagePath: _selectedImagePath,
-            onRemovePhoto: () {
-              setState(() {
-                _selectedImagePath = null;
-              });
-            },
-            isPickingPhoto: _isPickingPhoto,
-            isUploading: _isUploading,
-          ),
-
-          Expanded(
-            child: _isLoadingPosts
-                ? const Center(child: CircularProgressIndicator())
-                : FeedList(
-                    posts: _posts,
-                    onLike: _toggleLike,
-                    onSave: _toggleSave,
-                    currentUserName: _currentUserName,
-                  ),
-          ),
-        ],
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            const Storybar(),
+            const Divider(
+              height: 1,
+              thickness: 0.5,
+              color: Color(0xFFEEEEEE),
+            ),
+            GestureDetector(
+              onTap: _openCreatePost,
+              child: AbsorbPointer(
+                child: CreatePostBox(
+                  userName: _currentUserName,
+                  avatarUrl: _currentUserAvatar,
+                  onTap: _openCreatePost,
+                ),
+              ),
+            ),
+            Expanded(
+              child: _isLoadingPosts
+                  ? const Center(
+                      child: CircularProgressIndicator(),
+                    )
+                  : FeedList(
+                      posts: _posts,
+                      onLike: _toggleLike,
+                      onSave: _toggleSave,
+                      onDelete: _deletePost,
+                      currentUserName: _currentUserName,
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

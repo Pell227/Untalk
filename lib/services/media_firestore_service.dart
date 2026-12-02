@@ -11,8 +11,8 @@ class MediaFirestoreService {
   MediaFirestoreService({
     SupabaseStorageService? storageService,
     FirebaseFirestore? firestore,
-  }) : _storageService = storageService ?? SupabaseStorageService(),
-       _firestore = firestore ?? FirebaseFirestore.instance;
+  })  : _storageService = storageService ?? SupabaseStorageService(),
+        _firestore = firestore ?? FirebaseFirestore.instance;
 
   Future<String> updateUserPhotoUrl({
     required File imageFile,
@@ -31,6 +31,73 @@ class MediaFirestoreService {
     return publicUrl;
   }
 
+  Future<List<Map<String, String>>> uploadPostMedia({
+    required List<String> mediaPaths,
+    required String authorId,
+  }) async {
+    final List<Map<String, String>> uploadedMedia = [];
+
+    for (final mediaPath in mediaPaths) {
+      final file = File(mediaPath);
+
+      if (!await file.exists()) {
+        throw Exception('File tidak ditemukan: $mediaPath');
+      }
+
+      final extension = mediaPath.split('.').last.toLowerCase();
+
+      final isVideo = [
+        'mp4',
+        'mov',
+        'm4v',
+        'webm',
+        '3gp',
+        'avi',
+      ].contains(extension);
+
+      final isImage = [
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+        'gif',
+        'heic',
+        'heif',
+      ].contains(extension);
+
+      if (!isImage && !isVideo) {
+        throw Exception('Format media tidak didukung: $extension');
+      }
+
+      final publicUrl = await _storageService.uploadMedia(
+        file: file,
+        folder: 'posts/$authorId',
+      );
+
+      uploadedMedia.add({
+        'url': publicUrl,
+        'type': isVideo ? 'video' : 'image',
+      });
+    }
+
+    return uploadedMedia;
+  }
+
+  Future<List<String>> uploadPostImages({
+    required List<String> imagePaths,
+    required String authorId,
+  }) async {
+    final uploadedMedia = await uploadPostMedia(
+      mediaPaths: imagePaths,
+      authorId: authorId,
+    );
+
+    return uploadedMedia
+        .where((media) => media['type'] == 'image')
+        .map((media) => media['url']!)
+        .toList();
+  }
+
   Future<String> createPostImage({
     required File imageFile,
     required String authorId,
@@ -44,6 +111,7 @@ class MediaFirestoreService {
     await _firestore.collection('posts').add({
       'authorId': authorId,
       'imageUrl': publicUrl,
+      'imageUrls': [publicUrl],
       'caption': caption,
       'createdAt': FieldValue.serverTimestamp(),
     });
