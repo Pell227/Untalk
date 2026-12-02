@@ -1,7 +1,9 @@
+
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import '../models/post_model.dart';
 import '../widgets/posts/comment_section.dart';
@@ -38,11 +40,27 @@ class _PostCardState extends State<PostCard>
 
   PostModel get post => widget.post;
 
-  bool get _hasSupabaseImages => post.imageUrls.isNotEmpty;
+  List<Map<String, String>> get _mediaItems {
+    if (post.media.isNotEmpty) {
+      return post.media;
+    }
 
-  int get _imageCount => _hasSupabaseImages
-      ? post.imageUrls.length
-      : post.imagesBase64.length;
+    if (post.imageUrls.isNotEmpty) {
+      return post.imageUrls
+          .map((url) => {'url': url, 'type': 'image'})
+          .toList();
+    }
+
+    return [];
+  }
+
+  int get _mediaCount {
+    if (_mediaItems.isNotEmpty) {
+      return _mediaItems.length;
+    }
+
+    return post.imagesBase64.length;
+  }
 
   String get _timeAgo {
     final difference = DateTime.now().difference(post.createdAt);
@@ -76,27 +94,21 @@ class _PostCardState extends State<PostCard>
         tween: Tween<double>(
           begin: 0.4,
           end: 1.25,
-        ).chain(
-          CurveTween(curve: Curves.easeOut),
-        ),
+        ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 45,
       ),
       TweenSequenceItem(
         tween: Tween<double>(
           begin: 1.25,
           end: 1.0,
-        ).chain(
-          CurveTween(curve: Curves.easeInOut),
-        ),
+        ).chain(CurveTween(curve: Curves.easeInOut)),
         weight: 25,
       ),
       TweenSequenceItem(
         tween: Tween<double>(
           begin: 1.0,
           end: 0.8,
-        ).chain(
-          CurveTween(curve: Curves.easeIn),
-        ),
+        ).chain(CurveTween(curve: Curves.easeIn)),
         weight: 30,
       ),
     ]).animate(_heartController);
@@ -174,47 +186,38 @@ class _PostCardState extends State<PostCard>
   }
 
   Widget _buildNetworkImage(String imageUrl) {
-    return GestureDetector(
-      onDoubleTap: _handleDoubleTap,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          SizedBox(
-            width: double.infinity,
-            height: 300,
-            child: Image.network(
-              imageUrl,
-              fit: BoxFit.contain,
-              loadingBuilder: (context, child, loadingProgress) {
-                if (loadingProgress == null) {
-                  return child;
-                }
+    return SizedBox(
+      width: double.infinity,
+      height: 300,
+      child: Image.network(
+        imageUrl,
+        fit: BoxFit.contain,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) {
+            return child;
+          }
 
-                return Container(
-                  height: 300,
-                  color: Colors.grey.shade100,
-                  alignment: Alignment.center,
-                  child: const CircularProgressIndicator(
-                    color: Color(0xFF1877F2),
-                  ),
-                );
-              },
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  height: 300,
-                  color: Colors.grey.shade200,
-                  alignment: Alignment.center,
-                  child: const Icon(
-                    Icons.broken_image_outlined,
-                    size: 42,
-                    color: Colors.grey,
-                  ),
-                );
-              },
+          return Container(
+            height: 300,
+            color: Colors.grey.shade100,
+            alignment: Alignment.center,
+            child: const CircularProgressIndicator(
+              color: Color(0xFF1877F2),
             ),
-          ),
-          _buildHeartAnimation(),
-        ],
+          );
+        },
+        errorBuilder: (context, error, stackTrace) {
+          return Container(
+            height: 300,
+            color: Colors.grey.shade200,
+            alignment: Alignment.center,
+            child: const Icon(
+              Icons.broken_image_outlined,
+              size: 42,
+              color: Colors.grey,
+            ),
+          );
+        },
       ),
     );
   }
@@ -236,27 +239,53 @@ class _PostCardState extends State<PostCard>
       );
     }
 
+    return SizedBox(
+      width: double.infinity,
+      height: 300,
+      child: Image.memory(
+        imageBytes,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) {
+          return const Center(
+            child: Icon(
+              Icons.broken_image_outlined,
+              size: 42,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildMediaItem(int index) {
+    final mediaItems = _mediaItems;
+
+    if (mediaItems.isEmpty) {
+      return GestureDetector(
+        onDoubleTap: _handleDoubleTap,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            _buildBase64Image(post.imagesBase64[index]),
+            _buildHeartAnimation(),
+          ],
+        ),
+      );
+    }
+
+    final media = mediaItems[index];
+    final url = media['url'] ?? '';
+    final type = media['type'] ?? 'image';
+
     return GestureDetector(
       onDoubleTap: _handleDoubleTap,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          SizedBox(
-            width: double.infinity,
-            height: 300,
-            child: Image.memory(
-              imageBytes,
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) {
-                return const Center(
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    size: 42,
-                  ),
-                );
-              },
-            ),
-          ),
+          if (type == 'video')
+            _PostVideoPlayer(url: url)
+          else
+            _buildNetworkImage(url),
           _buildHeartAnimation(),
         ],
       ),
@@ -264,7 +293,7 @@ class _PostCardState extends State<PostCard>
   }
 
   Widget _buildPostImages() {
-    if (_imageCount == 0) {
+    if (_mediaCount == 0) {
       return const SizedBox.shrink();
     }
 
@@ -276,27 +305,18 @@ class _PostCardState extends State<PostCard>
               height: 300,
               child: PageView.builder(
                 controller: _pageController,
-                itemCount: _imageCount,
+                itemCount: _mediaCount,
                 onPageChanged: (index) {
                   setState(() {
                     _currentImageIndex = index;
                   });
                 },
                 itemBuilder: (context, index) {
-                  if (_hasSupabaseImages) {
-                    return _buildNetworkImage(
-                      post.imageUrls[index],
-                    );
-                  }
-
-                  return _buildBase64Image(
-                    post.imagesBase64[index],
-                  );
+                  return _buildMediaItem(index);
                 },
               ),
             ),
-
-            if (_imageCount > 1)
+            if (_mediaCount > 1)
               Positioned(
                 top: 12,
                 right: 12,
@@ -310,7 +330,7 @@ class _PostCardState extends State<PostCard>
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    '${_currentImageIndex + 1}/$_imageCount',
+                    '${_currentImageIndex + 1}/$_mediaCount',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -321,14 +341,13 @@ class _PostCardState extends State<PostCard>
               ),
           ],
         ),
-
-        if (_imageCount > 1)
+        if (_mediaCount > 1)
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(
-                _imageCount,
+                _mediaCount,
                 (index) {
                   final isActive = index == _currentImageIndex;
 
@@ -358,7 +377,7 @@ class _PostCardState extends State<PostCard>
         ? 'U'
         : post.userName[0].toUpperCase();
 
-    final hasImage = _imageCount > 0;
+    final hasMedia = _mediaCount > 0;
 
     return Container(
       color: Colors.white,
@@ -372,27 +391,17 @@ class _PostCardState extends State<PostCard>
             initial: initial,
             profileImage: post.avatarUrl,
           ),
-
-          if (hasImage) _buildPostImages(),
-
+          if (hasMedia) _buildPostImages(),
           if (post.content.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                14,
-                10,
-                14,
-                8,
-              ),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
               child: Text(
                 post.content,
                 style: const TextStyle(fontSize: 15),
               ),
             ),
-
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Text(
               '${post.likeCount} suka',
               style: const TextStyle(
@@ -401,13 +410,9 @@ class _PostCardState extends State<PostCard>
               ),
             ),
           ),
-
           const SizedBox(height: 4),
-
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 8,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             child: ReactionButton(
               isLiked: post.isLiked,
               isSaved: post.isSaved,
@@ -415,22 +420,162 @@ class _PostCardState extends State<PostCard>
               onSave: widget.onSave,
             ),
           ),
-
           const Divider(height: 1),
-
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              14,
-              8,
-              14,
-              12,
-            ),
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
             child: CommentSection(
               currentUserName: widget.currentUserName,
               postId: post.id,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PostVideoPlayer extends StatefulWidget {
+  final String url;
+
+  const _PostVideoPlayer({
+    required this.url,
+  });
+
+  @override
+  State<_PostVideoPlayer> createState() => _PostVideoPlayerState();
+}
+
+class _PostVideoPlayerState extends State<_PostVideoPlayer> {
+  VideoPlayerController? _controller;
+  bool _hasError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeVideo();
+  }
+
+  Future<void> _initializeVideo() async {
+    try {
+      final controller = VideoPlayerController.networkUrl(
+        Uri.parse(widget.url),
+      );
+
+      _controller = controller;
+
+      await controller.initialize();
+      await controller.setLooping(true);
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {});
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _hasError = true;
+      });
+    }
+  }
+
+  Future<void> _togglePlayback() async {
+    final controller = _controller;
+
+    if (controller == null || !controller.value.isInitialized) {
+      return;
+    }
+
+    if (controller.value.isPlaying) {
+      await controller.pause();
+    } else {
+      await controller.play();
+    }
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+
+    if (_hasError) {
+      return Container(
+        width: double.infinity,
+        height: 300,
+        color: Colors.black,
+        alignment: Alignment.center,
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.error_outline,
+              color: Colors.white,
+              size: 40,
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Video tidak dapat diputar',
+              style: TextStyle(color: Colors.white),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (controller == null || !controller.value.isInitialized) {
+      return Container(
+        width: double.infinity,
+        height: 300,
+        color: Colors.black,
+        alignment: Alignment.center,
+        child: const CircularProgressIndicator(
+          color: Colors.white,
+        ),
+      );
+    }
+
+    return GestureDetector(
+      onTap: _togglePlayback,
+      child: Container(
+        width: double.infinity,
+        height: 300,
+        color: Colors.black,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Center(
+              child: AspectRatio(
+                aspectRatio: controller.value.aspectRatio,
+                child: VideoPlayer(controller),
+              ),
+            ),
+            if (!controller.value.isPlaying)
+              Container(
+                decoration: const BoxDecoration(
+                  color: Colors.black45,
+                  shape: BoxShape.circle,
+                ),
+                padding: const EdgeInsets.all(12),
+                child: const Icon(
+                  Icons.play_arrow,
+                  color: Colors.white,
+                  size: 42,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

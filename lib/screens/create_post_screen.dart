@@ -6,11 +6,7 @@ import 'package:image_picker/image_picker.dart';
 class CreatePostScreen extends StatefulWidget {
   final String userName;
   final String? avatarUrl;
-
-  final Future<void> Function(
-    String content,
-    List<String> imagePaths,
-  ) onPost;
+  final Future<void> Function(String content, List<String> mediaPaths) onPost;
 
   const CreatePostScreen({
     super.key,
@@ -24,21 +20,23 @@ class CreatePostScreen extends StatefulWidget {
 }
 
 class _CreatePostScreenState extends State<CreatePostScreen> {
-  final TextEditingController _captionController =
-      TextEditingController();
-
+  final TextEditingController _captionController = TextEditingController();
   final ImagePicker _imagePicker = ImagePicker();
+  final List<String> _selectedMedia = [];
 
-  final List<String> _selectedImages = [];
-
-  bool _isPickingPhoto = false;
+  bool _isPickingMedia = false;
   bool _isUploading = false;
 
   bool get _canPost =>
       !_isUploading &&
-      !_isPickingPhoto &&
+      !_isPickingMedia &&
       (_captionController.text.trim().isNotEmpty ||
-          _selectedImages.isNotEmpty);
+          _selectedMedia.isNotEmpty);
+
+  bool _isVideo(String path) {
+    final extension = path.split('.').last.toLowerCase();
+    return ['mp4', 'mov', 'm4v', 'webm', '3gp', 'avi'].contains(extension);
+  }
 
   @override
   void dispose() {
@@ -46,71 +44,62 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     super.dispose();
   }
 
-  // Memilih beberapa foto dari galeri.
-  Future<void> _pickImages() async {
-    if (_isPickingPhoto || _isUploading) return;
+  Future<void> _pickMedia() async {
+    if (_isPickingMedia || _isUploading) return;
 
     setState(() {
-      _isPickingPhoto = true;
+      _isPickingMedia = true;
     });
 
     try {
-      final List<XFile> pickedImages =
-          await _imagePicker.pickMultiImage(
-        imageQuality: 85,
-      );
+      final List<XFile> pickedMedia =
+          await _imagePicker.pickMultipleMedia(imageQuality: 85);
 
       if (!mounted) return;
 
-      if (pickedImages.isNotEmpty) {
-        final newPaths = pickedImages
-            .map((image) => image.path)
-            .where((path) => !_selectedImages.contains(path))
-            .toList();
+      final newPaths = pickedMedia
+          .map((file) => file.path)
+          .where((path) => !_selectedMedia.contains(path))
+          .toList();
 
-        setState(() {
-          _selectedImages.addAll(newPaths);
-        });
-      }
+      setState(() {
+        _selectedMedia.addAll(newPaths);
+      });
     } catch (error) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal memilih foto: $error'),
-        ),
+        SnackBar(content: Text('Gagal memilih media: $error')),
       );
     } finally {
       if (mounted) {
         setState(() {
-          _isPickingPhoto = false;
+          _isPickingMedia = false;
         });
       }
     }
   }
 
-  // Menghapus foto yang dipilih.
-  void _removeImage(int index) {
+  void _removeMedia(int index) {
     if (_isUploading) return;
 
     setState(() {
-      _selectedImages.removeAt(index);
+      _selectedMedia.removeAt(index);
     });
   }
 
-  // Mengirim postingan ke HomeScreen.
   Future<void> _submitPost() async {
     if (!_canPost) return;
 
     final content = _captionController.text.trim();
-    final imagePaths = List<String>.from(_selectedImages);
+    final mediaPaths = List<String>.from(_selectedMedia);
 
     setState(() {
       _isUploading = true;
     });
 
     try {
-      await widget.onPost(content, imagePaths);
+      await widget.onPost(content, mediaPaths);
 
       if (!mounted) return;
 
@@ -119,9 +108,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal membuat postingan: $error'),
-        ),
+        SnackBar(content: Text('Gagal membuat postingan: $error')),
       );
     } finally {
       if (mounted) {
@@ -132,18 +119,15 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     }
   }
 
-  // Avatar pengguna.
   Widget _buildAvatar() {
     return CircleAvatar(
       radius: 23,
       backgroundColor: const Color(0xFF1877F2),
-      backgroundImage:
-          widget.avatarUrl != null &&
-                  widget.avatarUrl!.isNotEmpty
-              ? NetworkImage(widget.avatarUrl!)
-              : null,
-      child: widget.avatarUrl == null ||
-              widget.avatarUrl!.isEmpty
+      backgroundImage: widget.avatarUrl != null &&
+              widget.avatarUrl!.isNotEmpty
+          ? NetworkImage(widget.avatarUrl!)
+          : null,
+      child: widget.avatarUrl == null || widget.avatarUrl!.isEmpty
           ? Text(
               widget.userName.isEmpty
                   ? 'U'
@@ -157,9 +141,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     );
   }
 
-  // Preview foto yang dipilih.
-  Widget _buildImagePreview() {
-    if (_selectedImages.isEmpty) {
+  Widget _buildMediaPreview() {
+    if (_selectedMedia.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -167,19 +150,18 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 16),
-
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text(
-              'Foto yang dipilih',
+              'Media yang dipilih',
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: 14,
               ),
             ),
             Text(
-              '${_selectedImages.length} foto',
+              '${_selectedMedia.length} media',
               style: TextStyle(
                 color: Colors.grey.shade600,
                 fontSize: 12,
@@ -187,45 +169,76 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             ),
           ],
         ),
-
         const SizedBox(height: 10),
-
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: _selectedImages.length,
-          gridDelegate:
-              const SliverGridDelegateWithFixedCrossAxisCount(
+          itemCount: _selectedMedia.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 3,
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
           ),
           itemBuilder: (context, index) {
+            final path = _selectedMedia[index];
+            final isVideo = _isVideo(path);
+
             return Stack(
               fit: StackFit.expand,
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.file(
-                    File(_selectedImages[index]),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        color: Colors.grey.shade200,
-                        child: const Icon(
-                          Icons.broken_image_outlined,
+                  child: isVideo
+                      ? Container(
+                          color: Colors.black87,
+                          child: const Center(
+                            child: Icon(
+                              Icons.play_circle_fill,
+                              color: Colors.white,
+                              size: 42,
+                            ),
+                          ),
+                        )
+                      : Image.file(
+                          File(path),
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              color: Colors.grey.shade200,
+                              child: const Icon(Icons.broken_image_outlined),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
                 ),
-
+                if (isVideo)
+                  Positioned(
+                    left: 5,
+                    bottom: 5,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: const Text(
+                        'VIDEO',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
                 if (!_isUploading)
                   Positioned(
                     top: 5,
                     right: 5,
                     child: GestureDetector(
-                      onTap: () => _removeImage(index),
+                      onTap: () => _removeMedia(index),
                       child: const CircleAvatar(
                         radius: 13,
                         backgroundColor: Colors.black54,
@@ -249,7 +262,6 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-
       appBar: AppBar(
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
@@ -263,7 +275,6 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         ),
         centerTitle: false,
       ),
-
       body: SafeArea(
         child: Column(
           children: [
@@ -273,7 +284,6 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Informasi pengguna.
                     Row(
                       children: [
                         _buildAvatar(),
@@ -287,17 +297,13 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 20),
-
-                    // Caption.
                     TextField(
                       controller: _captionController,
                       enabled: !_isUploading,
                       minLines: 4,
                       maxLines: null,
-                      textCapitalization:
-                          TextCapitalization.sentences,
+                      textCapitalization: TextCapitalization.sentences,
                       onChanged: (_) => setState(() {}),
                       decoration: const InputDecoration(
                         hintText: "What's on your mind?",
@@ -307,69 +313,44 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         ),
                         border: InputBorder.none,
                       ),
-                      style: const TextStyle(
-                        fontSize: 17,
-                      ),
+                      style: const TextStyle(fontSize: 17),
                     ),
-
-                    // Preview foto.
-                    _buildImagePreview(),
+                    _buildMediaPreview(),
                   ],
                 ),
               ),
             ),
-
-            // Bagian bawah halaman.
             Container(
-              padding: const EdgeInsets.fromLTRB(
-                16,
-                12,
-                16,
-                16,
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               decoration: BoxDecoration(
                 color: Colors.white,
                 border: Border(
-                  top: BorderSide(
-                    color: Colors.grey.shade200,
-                  ),
+                  top: BorderSide(color: Colors.grey.shade200),
                 ),
               ),
               child: Column(
                 children: [
-                  // Tombol tambah foto.
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
                       onPressed:
-                          _isUploading || _isPickingPhoto
-                              ? null
-                              : _pickImages,
+                          _isUploading || _isPickingMedia ? null : _pickMedia,
                       icon: const Icon(
-                        Icons.photo_library_outlined,
+                        Icons.perm_media_outlined,
                         color: Color(0xFF1877F2),
                       ),
                       label: const Text(
-                        'Add Photos',
-                        style: TextStyle(
-                          color: Color(0xFF1877F2),
-                        ),
+                        'Add Photos / Videos',
+                        style: TextStyle(color: Color(0xFF1877F2)),
                       ),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 13,
-                        ),
-                        side: BorderSide(
-                          color: Colors.grey.shade300,
-                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        side: BorderSide(color: Colors.grey.shade300),
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 10),
-
-                  // Progress upload.
-                  if (_isUploading || _isPickingPhoto) ...[
+                  if (_isUploading || _isPickingMedia) ...[
                     const LinearProgressIndicator(
                       color: Color(0xFF1877F2),
                     ),
@@ -377,7 +358,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     Text(
                       _isUploading
                           ? 'Mengunggah postingan...'
-                          : 'Memilih foto...',
+                          : 'Memilih media...',
                       style: TextStyle(
                         color: Colors.grey.shade600,
                         fontSize: 12,
@@ -385,25 +366,17 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     ),
                     const SizedBox(height: 8),
                   ],
-
-                  // Tombol Post.
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed:
-                          _canPost ? _submitPost : null,
+                      onPressed: _canPost ? _submitPost : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor:
-                            const Color(0xFF1877F2),
-                        disabledBackgroundColor:
-                            Colors.grey.shade300,
+                        backgroundColor: const Color(0xFF1877F2),
+                        disabledBackgroundColor: Colors.grey.shade300,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 14,
-                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                       ),
                       child: const Text(

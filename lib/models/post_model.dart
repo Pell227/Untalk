@@ -6,16 +6,10 @@ class PostModel {
   final String userName;
   final String? avatarUrl;
   final String content;
-
-  // Foto lokal
   final String? imagePath;
-
-  // Foto baru dari Supabase Storage
+  final List<Map<String, String>> media;
   final List<String> imageUrls;
-
-  // Foto lama yang masih menggunakan Base64
   final List<String> imagesBase64;
-
   final DateTime createdAt;
   final int likeCount;
   final bool isLiked;
@@ -28,6 +22,7 @@ class PostModel {
     this.avatarUrl,
     required this.content,
     this.imagePath,
+    List<Map<String, String>>? media,
     List<String>? imageUrls,
     List<String>? imagesBase64,
     String? imageBase64,
@@ -35,15 +30,25 @@ class PostModel {
     this.likeCount = 0,
     this.isLiked = false,
     this.isSaved = false,
-  })  : imageUrls = imageUrls ?? [],
+  })  : media = media ??
+            (imageUrls ?? [])
+                .map(
+                  (url) => {
+                    'url': url,
+                    'type': 'image',
+                  },
+                )
+                .toList(),
+        imageUrls = imageUrls ??
+            (media ?? [])
+                .where((item) => item['type'] == 'image')
+                .map((item) => item['url'] ?? '')
+                .where((url) => url.isNotEmpty)
+                .toList(),
         imagesBase64 = imagesBase64 ??
             (imageBase64 != null && imageBase64.isNotEmpty
                 ? [imageBase64]
                 : []);
-
-  // ==========================================
-  // FIRESTORE -> POST MODEL
-  // ==========================================
 
   factory PostModel.fromMap(
     String id,
@@ -53,21 +58,48 @@ class PostModel {
   }) {
     final timestamp = map['createdAt'];
 
-    // Mengambil URL foto dari Supabase
-    List<String> urls = [];
+    List<Map<String, String>> mediaItems = [];
 
-    if (map['imageUrls'] is List) {
-      urls = (map['imageUrls'] as List)
-          .whereType<String>()
-          .where((url) => url.isNotEmpty)
+    if (map['media'] is List) {
+      mediaItems = (map['media'] as List)
+          .whereType<Map>()
+          .map((item) {
+            final url = item['url']?.toString() ?? '';
+            final type = item['type']?.toString() ?? 'image';
+
+            return {
+              'url': url,
+              'type': type,
+            };
+          })
+          .where((item) => item['url']!.isNotEmpty)
           .toList();
-    } else if (map['imageUrl'] is String &&
-        (map['imageUrl'] as String).isNotEmpty) {
-      // Mendukung format satu foto
-      urls = [map['imageUrl'] as String];
     }
 
-    // Mengambil foto Base64 dari postingan lama
+    if (mediaItems.isEmpty && map['imageUrls'] is List) {
+      mediaItems = (map['imageUrls'] as List)
+          .whereType<String>()
+          .where((url) => url.isNotEmpty)
+          .map(
+            (url) => {
+              'url': url,
+              'type': 'image',
+            },
+          )
+          .toList();
+    }
+
+    if (mediaItems.isEmpty &&
+        map['imageUrl'] is String &&
+        (map['imageUrl'] as String).isNotEmpty) {
+      mediaItems = [
+        {
+          'url': map['imageUrl'] as String,
+          'type': 'image',
+        },
+      ];
+    }
+
     List<String> base64Images = [];
 
     if (map['imagesBase64'] is List) {
@@ -90,7 +122,11 @@ class PostModel {
       content: map['content'] as String? ??
           map['caption'] as String? ??
           '',
-      imageUrls: urls,
+      media: mediaItems,
+      imageUrls: mediaItems
+          .where((item) => item['type'] == 'image')
+          .map((item) => item['url']!)
+          .toList(),
       imagesBase64: base64Images,
       createdAt: timestamp is Timestamp
           ? timestamp.toDate()
@@ -103,16 +139,13 @@ class PostModel {
     );
   }
 
-  // ==========================================
-  // POST MODEL -> FIRESTORE
-  // ==========================================
-
   Map<String, dynamic> toMap() {
     return {
       'userId': userId,
       'userName': userName,
       'avatarUrl': avatarUrl,
       'content': content,
+      'media': media,
       'imageUrls': imageUrls,
       'imagesBase64': imagesBase64,
       'createdAt': Timestamp.fromDate(createdAt),
@@ -120,14 +153,11 @@ class PostModel {
     };
   }
 
-  // ==========================================
-  // COPY WITH
-  // ==========================================
-
   PostModel copyWith({
     bool? isLiked,
     bool? isSaved,
     int? likeCount,
+    List<Map<String, String>>? media,
     List<String>? imageUrls,
     List<String>? imagesBase64,
   }) {
@@ -138,7 +168,8 @@ class PostModel {
       avatarUrl: avatarUrl,
       content: content,
       imagePath: imagePath,
-      imageUrls: imageUrls ?? this.imageUrls,
+      media: media ?? this.media,
+      imageUrls: imageUrls ?? (media != null ? null : this.imageUrls),
       imagesBase64: imagesBase64 ?? this.imagesBase64,
       createdAt: createdAt,
       likeCount: likeCount ?? this.likeCount,

@@ -1,4 +1,3 @@
-
 import 'package:facebook/screens/notification.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -24,8 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  final MediaFirestoreService _mediaService =
-      MediaFirestoreService();
+  final MediaFirestoreService _mediaService = MediaFirestoreService();
 
   bool _isLoadingPosts = true;
 
@@ -34,9 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String get _currentUserName {
     final name = _currentUser?.displayName;
 
-    return name != null && name.trim().isNotEmpty
-        ? name
-        : 'Pengguna';
+    return name != null && name.trim().isNotEmpty ? name : 'Pengguna';
   }
 
   String? get _currentUserAvatar => _currentUser?.photoURL;
@@ -61,10 +57,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadPosts();
   }
 
-  // ==========================================
-  // MEMBUKA HALAMAN CREATE POST
-  // ==========================================
-
   Future<void> _openCreatePost() async {
     final user = _currentUser;
 
@@ -84,10 +76,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-
-  // ==========================================
-  // MENU BUAT KONTEN
-  // ==========================================
 
   void _showCreateMenu() {
     showModalBottomSheet(
@@ -115,9 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 20),
-
               const Text(
                 'Buat Konten',
                 style: TextStyle(
@@ -125,9 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               const SizedBox(height: 16),
-
               ListTile(
                 leading: const CircleAvatar(
                   backgroundColor: Color(0xFFE8F0FE),
@@ -150,7 +134,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   _openCreatePost();
                 },
               ),
-
               ListTile(
                 leading: const CircleAvatar(
                   backgroundColor: Color(0xFFE8F5E9),
@@ -175,7 +158,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 },
               ),
-
               ListTile(
                 leading: const CircleAvatar(
                   backgroundColor: Color(0xFFFCE8EC),
@@ -207,10 +189,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // MENGAMBIL POSTINGAN DARI FIRESTORE
-  // ==========================================
-
   Future<void> _loadPosts() async {
     try {
       final snapshot = await _firestore
@@ -229,11 +207,9 @@ class _HomeScreenState extends State<HomeScreen> {
           _userSavedPosts.get(),
         ]);
 
-        likedPostIds =
-            results[0].docs.map((doc) => doc.id).toSet();
+        likedPostIds = results[0].docs.map((doc) => doc.id).toSet();
 
-        savedPostIds =
-            results[1].docs.map((doc) => doc.id).toSet();
+        savedPostIds = results[1].docs.map((doc) => doc.id).toSet();
       }
 
       final loadedPosts = snapshot.docs.map((doc) {
@@ -265,13 +241,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // ==========================================
-  // MEMBUAT POSTINGAN DENGAN SUPABASE
-  // ==========================================
-
   Future<void> _addPost(
     String content,
-    List<String> imagePaths,
+    List<String> mediaPaths,
   ) async {
     final user = _currentUser;
 
@@ -280,38 +252,41 @@ class _HomeScreenState extends State<HomeScreen> {
       throw Exception('Pengguna belum login.');
     }
 
-    if (content.trim().isEmpty && imagePaths.isEmpty) {
+    if (content.trim().isEmpty && mediaPaths.isEmpty) {
       return;
     }
 
     try {
-      // Upload foto ke Supabase Storage.
-      final List<String> imageUrls = imagePaths.isEmpty
-          ? []
-          : await _mediaService.uploadPostImages(
-              imagePaths: imagePaths,
-              authorId: user.uid,
-            );
+      final List<Map<String, String>> uploadedMedia =
+          mediaPaths.isEmpty
+              ? []
+              : await _mediaService.uploadPostMedia(
+                  mediaPaths: mediaPaths,
+                  authorId: user.uid,
+                );
 
-      // Membuat data postingan.
+      final imageUrls = uploadedMedia
+          .where((item) => item['type'] == 'image')
+          .map((item) => item['url']!)
+          .toList();
+
       final post = PostModel(
         id: '',
         userId: user.uid,
         userName: _currentUserName,
         avatarUrl: _currentUserAvatar,
         content: content.trim(),
+        media: uploadedMedia,
         imageUrls: imageUrls,
         createdAt: DateTime.now(),
       );
 
-      // Simpan satu dokumen ke Firestore.
       final document = await _firestore
           .collection('posts')
           .add(post.toMap());
 
       if (!mounted) return;
 
-      // Tambahkan postingan baru ke Feed.
       setState(() {
         _posts.insert(
           0,
@@ -321,6 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
             userName: post.userName,
             avatarUrl: post.avatarUrl,
             content: post.content,
+            media: post.media,
             imageUrls: post.imageUrls,
             createdAt: post.createdAt,
             likeCount: 0,
@@ -338,10 +314,6 @@ class _HomeScreenState extends State<HomeScreen> {
       rethrow;
     }
   }
-
-  // ==========================================
-  // LIKE DAN UNLIKE
-  // ==========================================
 
   Future<void> _toggleLike(PostModel post) async {
     final user = _currentUser;
@@ -365,16 +337,13 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           final currentCount =
-              (postSnapshot.data()?['likeCount'] as num?)
-                      ?.toInt() ??
-                  0;
+              (postSnapshot.data()?['likeCount'] as num?)?.toInt() ?? 0;
 
           if (likedSnapshot.exists) {
             transaction.delete(likedRef);
 
             transaction.update(postRef, {
-              'likeCount':
-                  currentCount > 0 ? currentCount - 1 : 0,
+              'likeCount': currentCount > 0 ? currentCount - 1 : 0,
             });
 
             return false;
@@ -396,8 +365,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
 
       setState(() {
-        final index =
-            _posts.indexWhere((item) => item.id == post.id);
+        final index = _posts.indexWhere((item) => item.id == post.id);
 
         if (index == -1) return;
 
@@ -407,19 +375,13 @@ class _HomeScreenState extends State<HomeScreen> {
           isLiked: isLikedNow,
           likeCount: isLikedNow
               ? current.likeCount + 1
-              : (current.likeCount - 1)
-                  .clamp(0, 1 << 31)
-                  .toInt(),
+              : (current.likeCount - 1).clamp(0, 1 << 31).toInt(),
         );
       });
     } catch (error) {
       _showMessage('Gagal memperbarui Like: $error');
     }
   }
-
-  // ==========================================
-  // SAVE DAN UNSAVE
-  // ==========================================
 
   Future<void> _toggleSave(PostModel post) async {
     final user = _currentUser;
@@ -453,8 +415,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
 
       setState(() {
-        final index =
-            _posts.indexWhere((item) => item.id == post.id);
+        final index = _posts.indexWhere((item) => item.id == post.id);
 
         if (index == -1) return;
 
@@ -467,10 +428,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // ==========================================
-  // SNACKBAR
-  // ==========================================
-
   void _showMessage(String message) {
     if (!mounted) return;
 
@@ -481,20 +438,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // BUILD
-  // ==========================================
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF0F2F5),
-
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-
         leading: IconButton(
           onPressed: _showCreateMenu,
           icon: const Icon(
@@ -504,7 +455,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           tooltip: 'Buat konten',
         ),
-
         title: const Text(
           'Untalk',
           style: TextStyle(
@@ -513,7 +463,6 @@ class _HomeScreenState extends State<HomeScreen> {
             color: Colors.black,
           ),
         ),
-
         actions: [
           IconButton(
             onPressed: () {
@@ -531,18 +480,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-
       body: Column(
         children: [
           const Storybar(),
-
           const Divider(
             height: 1,
             thickness: 0.5,
             color: Color(0xFFEEEEEE),
           ),
-
-          // Composer hanya menjadi tombol pembuka New Post.
           GestureDetector(
             onTap: _openCreatePost,
             child: AbsorbPointer(
@@ -553,7 +498,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-
           Expanded(
             child: _isLoadingPosts
                 ? const Center(
