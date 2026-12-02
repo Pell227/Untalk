@@ -133,11 +133,14 @@ class _StorybarState extends State<Storybar> {
       await _firestore.collection('stories').add({
         ...userData,
         'mediaUrl': mediaUrl,
+        'storagePath': storagePath,
         'type': isVideo ? 'video' : 'image',
         'createdAt': Timestamp.fromDate(now),
         'expiresAt': Timestamp.fromDate(
           now.add(const Duration(hours: 24)),
         ),
+        'reactions': <String>[],
+        'viewedBy': <String>[],
       });
 
       if (!mounted) return;
@@ -169,12 +172,18 @@ class _StorybarState extends State<Storybar> {
     Map<String, dynamic> currentUser,
   ) {
     final Map<String, Map<String, dynamic>> grouped = {};
+    final currentUserId = currentUser['userId'].toString();
 
     for (final document in documents) {
       final data = document.data();
       final userId = data['userId']?.toString();
 
       if (userId == null || userId.isEmpty) continue;
+
+      final viewedBy = data['viewedBy'];
+
+      final hasViewed = viewedBy is List &&
+          viewedBy.map((e) => e.toString()).contains(currentUserId);
 
       grouped.putIfAbsent(userId, () {
         final name = data['name']?.toString() ?? 'User';
@@ -184,28 +193,37 @@ class _StorybarState extends State<Storybar> {
           'name': name,
           'initial': name.isNotEmpty ? name[0].toUpperCase() : 'U',
           'avatarUrl': data['avatarUrl'],
-          'isMe': userId == currentUser['userId'],
-          'isViewed': false,
+          'isMe': userId == currentUserId,
+          'isViewed': true,
           'items': <Map<String, dynamic>>[],
         };
       });
 
       grouped[userId]!['items'].add({
         'id': document.id,
+        'userId': userId,
         'type': data['type'] ?? 'image',
         'imageUrl': data['type'] == 'image' ? data['mediaUrl'] : null,
         'videoUrl': data['type'] == 'video' ? data['mediaUrl'] : null,
+        'mediaUrl': data['mediaUrl'],
+        'storagePath': data['storagePath'],
         'createdAt': data['createdAt'],
+        'reactions': data['reactions'] ?? <String>[],
+        'viewedBy': viewedBy ?? <String>[],
       });
+
+      if (!hasViewed) {
+        grouped[userId]!['isViewed'] = false;
+      }
     }
 
-    final myId = currentUser['userId'].toString();
+    final myId = currentUserId;
 
     grouped.putIfAbsent(myId, () {
       return {
         ...currentUser,
         'isMe': true,
-        'isViewed': false,
+        'isViewed': true,
         'items': <Map<String, dynamic>>[],
       };
     });
