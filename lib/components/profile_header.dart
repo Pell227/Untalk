@@ -50,6 +50,7 @@ class ProfileHeader extends StatelessWidget {
                 image: DecorationImage(
                   image: NetworkImage(coverUrl),
                   fit: BoxFit.cover,
+                  onError: (_, _) {},
                 ),
               ),
             ),
@@ -103,30 +104,34 @@ class ProfileHeader extends StatelessWidget {
               // PROFILE STATISTICS
               Row(
                 children: [
+                  // POSTS
                   Expanded(
                     child: _buildStat(label: 'Posts', count: postsCount),
                   ),
+
+                  // FOLLOWERS
                   Expanded(
                     child: StreamBuilder<int>(
                       stream: followService.watchFollowersCount(uid),
                       builder: (context, snapshot) {
-                        return GestureDetector(
-                          onTap: onFollowingTap,
-                          child: _buildStat(
-                            label: 'Following',
-                            count: snapshot.data ?? 0,
-                          ),
+                        return _buildClickableStat(
+                          label: 'Followers',
+                          count: snapshot.data ?? 0,
+                          onTap: onFollowersTap,
                         );
                       },
                     ),
                   ),
+
+                  // FOLLOWING
                   Expanded(
                     child: StreamBuilder<int>(
                       stream: followService.watchFollowingCount(uid),
                       builder: (context, snapshot) {
-                        return _buildStat(
+                        return _buildClickableStat(
                           label: 'Following',
                           count: snapshot.data ?? 0,
+                          onTap: onFollowingTap,
                         );
                       },
                     ),
@@ -140,6 +145,7 @@ class ProfileHeader extends StatelessWidget {
     );
   }
 
+  // STATISTIK YANG TIDAK BISA DIKLIK
   Widget _buildStat({required String label, required int count}) {
     return Column(
       children: [
@@ -150,6 +156,40 @@ class ProfileHeader extends StatelessWidget {
         const SizedBox(height: 4),
         Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
       ],
+    );
+  }
+
+  // STATISTIK YANG BISA DIKLIK
+  Widget _buildClickableStat({
+    required String label,
+    required int count,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          child: Column(
+            children: [
+              Text(
+                count.toString(),
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
