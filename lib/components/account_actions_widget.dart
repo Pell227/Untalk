@@ -176,17 +176,19 @@ class _AccountActionsWidgetState extends State<AccountActionsWidget> {
 
     Navigator.pop(context);
 
-    await _authService.logout();
-
     if (targetEmail != null && targetEmail.isNotEmpty) {
       messenger.showSnackBar(
         SnackBar(content: Text('Silakan masuk kembali sebagai $targetEmail')),
       );
     }
 
-    rootNavigator.pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false,
+    rootNavigator.push(
+      MaterialPageRoute(
+        builder: (_) => const LoginScreen(
+          playIntro: false,
+          isSwitchAccount: true,
+        ),
+      ),
     );
   }
 
