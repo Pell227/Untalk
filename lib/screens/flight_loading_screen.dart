@@ -96,7 +96,6 @@ class _FlightLoadingScreenState extends State<FlightLoadingScreen>
                 ),
                 const SizedBox(height: 10),
 
-                // Subjudul Deskripsi
                 Text(
                   widget.subtitle,
                   textAlign: TextAlign.center,
@@ -108,7 +107,6 @@ class _FlightLoadingScreenState extends State<FlightLoadingScreen>
                 ),
                 const SizedBox(height: 28),
 
-                // Indikator Loading Garis Gradasi UNTALK
                 SizedBox(
                   width: 140,
                   child: ClipRRect(
@@ -147,7 +145,6 @@ class _FlightIllustrationPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // 1. Background Langit Lembut bernuansa UNTALK (#AB1FCA & #F87572)
     final skyPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
@@ -160,14 +157,12 @@ class _FlightIllustrationPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, 0, w, h));
     canvas.drawRect(Rect.fromLTWH(0, 0, w, h), skyPaint);
 
-    // 2. Awan-awan lembut yang bergerak pelan ke kiri
     final cloudShift = progress * 45.0;
     _drawCloud(canvas, Offset(w * 0.20 - cloudShift * 0.6, h * 0.22), 1.0);
     _drawCloud(canvas, Offset(w * 0.85 - cloudShift * 0.8, h * 0.34), 0.75);
     _drawCloud(canvas, Offset(w * 0.32 - cloudShift * 0.5, h * 0.64), 0.9);
     _drawCloud(canvas, Offset(w * 0.72 - cloudShift * 0.7, h * 0.82), 1.15);
 
-    // 3. Pesawat Terbang Menanjak dengan Gerak Melayang Halus
     final hoverY = math.sin(progress * 2 * math.pi) * 6.0;
     final climbX = (progress - 0.5) * 14.0;
 
@@ -175,7 +170,6 @@ class _FlightIllustrationPainter extends CustomPainter {
     canvas.translate(w * 0.52 + climbX, h * 0.47 + hoverY);
     canvas.rotate(-0.36); // Sudut pesawat menanjak ke kanan atas
 
-    // Jejak angin halus di belakang pesawat
     final trailPaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.55)
       ..strokeWidth = 3.0
@@ -183,7 +177,6 @@ class _FlightIllustrationPainter extends CustomPainter {
     canvas.drawLine(const Offset(-135, -8), const Offset(-88, -8), trailPaint);
     canvas.drawLine(const Offset(-120, 14), const Offset(-78, 14), trailPaint);
 
-    // Sayap Belakang (Atas)
     final upperWing = Path()
       ..moveTo(-18, -10)
       ..lineTo(-48, -56)
@@ -192,7 +185,6 @@ class _FlightIllustrationPainter extends CustomPainter {
       ..close();
     canvas.drawPath(upperWing, Paint()..color = const Color(0xFFB8C7D9));
 
-    // Ekor Pesawat (Tail Fin)
     final tailFin = Path()
       ..moveTo(-64, -8)
       ..lineTo(-92, -44)
@@ -207,7 +199,6 @@ class _FlightIllustrationPainter extends CustomPainter {
         ).createShader(const Rect.fromLTWH(-92, -44, 50, 36)),
     );
 
-    // Badan Pesawat Utama (Fuselage)
     final bodyPath = Path()
       ..moveTo(-84, 2)
       ..quadraticBezierTo(-45, -18, 56, -15)
@@ -217,7 +208,6 @@ class _FlightIllustrationPainter extends CustomPainter {
       ..close();
     canvas.drawPath(bodyPath, Paint()..color = const Color(0xFFF4F7FB));
 
-    // Bayangan Bawah Badan Pesawat
     final bellyPath = Path()
       ..moveTo(-80, 4)
       ..quadraticBezierTo(-10, 6, 98, 2)
@@ -226,7 +216,6 @@ class _FlightIllustrationPainter extends CustomPainter {
       ..close();
     canvas.drawPath(bellyPath, Paint()..color = const Color(0xFFD5E0EC));
 
-    // Garis Livery Gradasi UNTALK di Badan Pesawat
     final stripePaint = Paint()
       ..shader = const LinearGradient(
         colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
@@ -235,7 +224,6 @@ class _FlightIllustrationPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     canvas.drawLine(const Offset(-68, 2), const Offset(72, 1), stripePaint);
 
-    // Kaca Kokpit
     final cockpit = Path()
       ..moveTo(74, -11)
       ..lineTo(92, -7)
@@ -244,7 +232,6 @@ class _FlightIllustrationPainter extends CustomPainter {
       ..close();
     canvas.drawPath(cockpit, Paint()..color = const Color(0xFF232738));
 
-    // Deretan Jendela Penumpang
     final windowPaint = Paint()..color = const Color(0xFF232738);
     for (double wx = -36; wx <= 54; wx += 11) {
       canvas.drawRRect(
@@ -256,7 +243,6 @@ class _FlightIllustrationPainter extends CustomPainter {
       );
     }
 
-    // Sayap Depan (Bawah)
     final lowerWing = Path()
       ..moveTo(4, 6)
       ..lineTo(-42, 54)
@@ -265,7 +251,6 @@ class _FlightIllustrationPainter extends CustomPainter {
       ..close();
     canvas.drawPath(lowerWing, Paint()..color = const Color(0xFFE3ECF5));
 
-    // Mesin Jet Depan
     final engine = RRect.fromRectAndRadius(
       const Rect.fromLTWH(-12, 22, 32, 16),
       const Radius.circular(8),

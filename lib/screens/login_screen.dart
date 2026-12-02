@@ -294,7 +294,6 @@ class _LoginScreenState extends State<LoginScreen>
               style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
             ),
 
-            // Daftar Akun yang Pernah Dibuat / Login di Perangkat
             if (savedAccounts.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
@@ -453,7 +452,6 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 16),
 
-            // Label & Input Password
             const Text(
               'Kata Sandi',
               style: TextStyle(
@@ -686,7 +684,6 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             const SizedBox(height: 18),
 
-            // Tombol Sosmed Pill (Google & Facebook)
             Row(
               children: [
                 _buildSocialPill(
@@ -798,8 +795,7 @@ class _LoginScreenState extends State<LoginScreen>
                               )
                             else
                               SizedBox(height: 24.0 + (12.0 * t)),
-
-                            // Logo Tulisan UNTALK
+                              
                             ShaderMask(
                               blendMode: BlendMode.srcIn,
                               shaderCallback: (bounds) =>

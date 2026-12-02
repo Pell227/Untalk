@@ -7,8 +7,9 @@ import 'package:image_picker/image_picker.dart';
 import '../../services/user_service.dart';
 import '../../services/supabase_storage_service.dart';
 
-const Color _primary = Color(0xFF1877F2);
-const Color _background = Color(0xFFF8F9FC);
+const Color _primary = Color(0xFFAB1FCA);
+const Color _secondary = Color(0xFFF87572);
+const Color _background = Color(0xFFFFF8FC);
 
 const List<String> _interests = [
   'Technology',
@@ -50,11 +51,8 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
   File? _coverImage;
 
   final ImagePicker _imagePicker = ImagePicker();
-
   final TextEditingController _bioController = TextEditingController();
-
   final TextEditingController _cityController = TextEditingController();
-
   final TextEditingController _countryController = TextEditingController(
     text: 'Indonesia',
   );
@@ -74,10 +72,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
     _countryController.dispose();
     super.dispose();
   }
-
-  // ==========================================
-  // IMAGE PICKER
-  // ==========================================
 
   Future<void> _pickProfileImage() async {
     if (_isSaving) return;
@@ -129,10 +123,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
     }
   }
 
-  // ==========================================
-  // ONBOARDING SAVE
-  // ==========================================
-
   Future<void> _nextStep() async {
     if (_isSaving) return;
 
@@ -164,7 +154,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
       String? photoUrl;
       String? coverUrl;
 
-      // Upload profile picture
       if (_profileImage != null) {
         photoUrl = await storageService.uploadImage(
           file: _profileImage!,
@@ -174,7 +163,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
         photoUrl = user.photoURL;
       }
 
-      // Upload cover photo
       if (_coverImage != null) {
         coverUrl = await storageService.uploadImage(
           file: _coverImage!,
@@ -182,7 +170,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
         );
       }
 
-      // Save onboarding data to Firestore
       await UserService().completeOnboarding(
         uid: user.uid,
         bio: _bioController.text.trim(),
@@ -226,10 +213,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
     }
   }
 
-  // ==========================================
-  // MAIN DIALOG
-  // ==========================================
-
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -258,10 +241,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
       ),
     );
   }
-
-  // ==========================================
-  // HEADER
-  // ==========================================
 
   Widget _buildHeader() {
     return Padding(
@@ -301,10 +280,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
     );
   }
 
-  // ==========================================
-  // PROGRESS INDICATOR
-  // ==========================================
-
   Widget _buildProgress() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -327,10 +302,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
     );
   }
 
-  // ==========================================
-  // STEP CONTROLLER
-  // ==========================================
-
   Widget _buildCurrentStep() {
     switch (_currentStep) {
       case 0:
@@ -342,19 +313,25 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
     }
   }
 
-  // ==========================================
-  // STEP 1: PROFILE
-  // ==========================================
-
   Widget _buildProfileStep() {
     return Column(
       key: const ValueKey('profile'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildIllustration(
-          Icons.person_outline_rounded,
+        const Text(
           'Make your profile yours',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF202127),
+          ),
+        ),
+
+        const SizedBox(height: 6),
+
+        const Text(
           'Let others know more about you.',
+          style: TextStyle(fontSize: 12, color: Color(0xFF777B84)),
         ),
 
         const SizedBox(height: 24),
@@ -508,10 +485,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
     );
   }
 
-  // ==========================================
-  // STEP 2: INTERESTS
-  // ==========================================
-
   Widget _buildInterestStep() {
     return Column(
       key: const ValueKey('interests'),
@@ -549,7 +522,7 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
               label: Text(interest),
               selected: selected,
               showCheckmark: true,
-              selectedColor: const Color(0xFFE5EFFF),
+              selectedColor: const Color(0xFFF9E8FA),
               checkmarkColor: _primary,
               backgroundColor: Colors.white,
               side: BorderSide(
@@ -577,10 +550,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
       ],
     );
   }
-
-  // ==========================================
-  // STEP 3: LOCATION
-  // ==========================================
 
   Widget _buildLocationStep() {
     return Column(
@@ -642,10 +611,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
     );
   }
 
-  // ==========================================
-  // ILLUSTRATION
-  // ==========================================
-
   Widget _buildIllustration(IconData icon, String title, String subtitle) {
     return Column(
       children: [
@@ -676,10 +641,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
       ],
     );
   }
-
-  // ==========================================
-  // LOCATION TEXT FIELD
-  // ==========================================
 
   Widget _buildTextField({
     required String label,
@@ -713,10 +674,6 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
       ],
     );
   }
-
-  // ==========================================
-  // FOOTER
-  // ==========================================
 
   Widget _buildFooter() {
     return Padding(
@@ -753,30 +710,45 @@ class _UntalkOnboardingDialogState extends State<UntalkOnboardingDialog> {
 
               Expanded(
                 flex: 2,
-                child: ElevatedButton(
-                  onPressed: _isSaving ? null : _nextStep,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    minimumSize: const Size(0, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  height: 48,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
                     ),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: _isSaving
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
+                  child: ElevatedButton(
+                    onPressed: _isSaving ? null : _nextStep,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      disabledBackgroundColor: Colors.grey.shade300,
+                      shadowColor: Colors.transparent,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      minimumSize: const Size(0, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: _isSaving
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Text(
+                            _currentStep == 2
+                                ? "Let's Get Started"
+                                : 'Continue',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
-                        )
-                      : Text(
-                          _currentStep == 2 ? "Let's Get Started" : 'Continue',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
+                  ),
                 ),
               ),
             ],

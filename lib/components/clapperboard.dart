@@ -18,9 +18,7 @@ class ClapperboardIcon extends StatefulWidget {
   State<ClapperboardIcon> createState() => _ClapperboardIconState();
 }
 
-class _ClapperboardIconState extends State<ClapperboardIcon>
-    with SingleTickerProviderStateMixin {
-  // How far the stick lifts, in radians (negative = counter-clockwise = up).
+class _ClapperboardIconState extends State<ClapperboardIcon> with SingleTickerProviderStateMixin {
   static const double _openAngle = -0.55;
 
   late final AnimationController _controller;
@@ -32,11 +30,10 @@ class _ClapperboardIconState extends State<ClapperboardIcon>
 
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 800), // total length
+      duration: const Duration(milliseconds: 800),
     );
 
     _angle = TweenSequence<double>([
-      // 1. lift the stick open
       TweenSequenceItem(
         tween: Tween(
           begin: 0.0,
@@ -44,9 +41,7 @@ class _ClapperboardIconState extends State<ClapperboardIcon>
         ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 30,
       ),
-      // 2. hold it open for a beat
       TweenSequenceItem(tween: ConstantTween(_openAngle), weight: 16),
-      // 3. CLAP: snap shut fast
       TweenSequenceItem(
         tween: Tween(
           begin: _openAngle,
@@ -54,7 +49,6 @@ class _ClapperboardIconState extends State<ClapperboardIcon>
         ).chain(CurveTween(curve: Curves.easeIn)),
         weight: 9,
       ),
-      // 4. small rebound
       TweenSequenceItem(
         tween: Tween(
           begin: 0.0,
@@ -62,7 +56,6 @@ class _ClapperboardIconState extends State<ClapperboardIcon>
         ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 8,
       ),
-      // 5. settle shut
       TweenSequenceItem(
         tween: Tween(
           begin: -0.14,
@@ -112,7 +105,6 @@ class _ClapperboardIconState extends State<ClapperboardIcon>
   }
 }
 
-/// Draws the clapperboard on a 24x24 grid (scaled to the widget size).
 class _ClapperPainter extends CustomPainter {
   final Color color;
   final bool filled;
@@ -124,11 +116,10 @@ class _ClapperPainter extends CustomPainter {
     required this.angle,
   });
 
-  // Geometry (24x24 grid)
   static const double _left = 3.2;
   static const double _right = 20.8;
   static const double _stickTop = 3.6;
-  static const double _stickBottom = 7.2; // also the hinge height
+  static const double _stickBottom = 7.2; 
   static const double _bodyTop = 9.2;
   static const double _bodyBottom = 20.2;
 
@@ -147,17 +138,14 @@ class _ClapperPainter extends CustomPainter {
       ..isAntiAlias = true;
     final clear = Paint()..blendMode = BlendMode.clear;
 
-    // Large bounds so the lifted stick isn't clipped by the layer.
     canvas.saveLayer(const Rect.fromLTWH(-12, -12, 48, 48), Paint());
 
-    // --- Body -------------------------------------------------------------
     final body = RRect.fromRectAndRadius(
       const Rect.fromLTRB(_left, _bodyTop, _right, _bodyBottom),
       const Radius.circular(1.8),
     );
     canvas.drawRRect(body, filled ? fill : stroke);
 
-    // --- Stick (rotates around its left end, like a hinge) -----------------
     canvas.save();
     canvas.translate(_left, _stickBottom);
     canvas.rotate(angle);
@@ -169,7 +157,6 @@ class _ClapperPainter extends CustomPainter {
     );
     canvas.drawRRect(stick, filled ? fill : stroke);
 
-    // Diagonal stripes on the stick.
     for (final x in const [5.4, 9.0, 12.6, 16.2]) {
       final stripe = Path()
         ..moveTo(x, _stickBottom)
@@ -177,12 +164,11 @@ class _ClapperPainter extends CustomPainter {
         ..lineTo(x + 3.3, _stickTop)
         ..lineTo(x + 1.6, _stickTop)
         ..close();
-      // Filled icon: cut the stripes out. Outline icon: draw them solid.
       canvas.drawPath(stripe, filled ? clear : fill);
     }
 
     canvas.restore();
-    canvas.restore(); // end saveLayer
+    canvas.restore();
   }
 
   @override
