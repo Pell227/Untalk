@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../models/post_model.dart';
+import '../utils/theme_controller.dart';
 import '../widgets/posts/comment_section.dart';
 import '../widgets/posts/reaction_button.dart';
 import 'post_header.dart';
@@ -15,6 +16,7 @@ class PostCard extends StatefulWidget {
   final bool isOwner;
   final VoidCallback onLike;
   final VoidCallback onSave;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const PostCard({
@@ -24,6 +26,7 @@ class PostCard extends StatefulWidget {
     required this.isOwner,
     required this.onLike,
     required this.onSave,
+    required this.onEdit,
     required this.onDelete,
   });
 
@@ -200,7 +203,7 @@ class _PostCardState extends State<PostCard>
     );
   }
 
-  Widget _buildNetworkImage(String imageUrl) {
+  Widget _buildNetworkImage(String imageUrl, bool isDark) {
     return SizedBox(
       width: double.infinity,
       height: 300,
@@ -212,7 +215,9 @@ class _PostCardState extends State<PostCard>
 
           return Container(
             height: 300,
-            color: Colors.grey.shade100,
+            color: isDark
+                ? const Color(0xFF3A3B3C)
+                : Colors.grey.shade100,
             alignment: Alignment.center,
             child: const CircularProgressIndicator(
               color: Color(0xFF1877F2),
@@ -222,7 +227,9 @@ class _PostCardState extends State<PostCard>
         errorBuilder: (context, error, stackTrace) {
           return Container(
             height: 300,
-            color: Colors.grey.shade200,
+            color: isDark
+                ? const Color(0xFF3A3B3C)
+                : Colors.grey.shade200,
             alignment: Alignment.center,
             child: const Icon(
               Icons.broken_image_outlined,
@@ -235,14 +242,16 @@ class _PostCardState extends State<PostCard>
     );
   }
 
-  Widget _buildBase64Image(String imageBase64) {
+  Widget _buildBase64Image(String imageBase64, bool isDark) {
     final imageBytes = _getImageBytes(imageBase64);
 
     if (imageBytes == null) {
       return Container(
         width: double.infinity,
         height: 300,
-        color: Colors.grey.shade200,
+        color: isDark
+            ? const Color(0xFF3A3B3C)
+            : Colors.grey.shade200,
         alignment: Alignment.center,
         child: const Icon(
           Icons.broken_image_outlined,
@@ -270,7 +279,7 @@ class _PostCardState extends State<PostCard>
     );
   }
 
-  Widget _buildMediaItem(int index) {
+  Widget _buildMediaItem(int index, bool isDark) {
     final mediaItems = _mediaItems;
 
     if (mediaItems.isEmpty) {
@@ -279,7 +288,7 @@ class _PostCardState extends State<PostCard>
         child: Stack(
           alignment: Alignment.center,
           children: [
-            _buildBase64Image(post.imagesBase64[index]),
+            _buildBase64Image(post.imagesBase64[index], isDark),
             _buildHeartAnimation(),
           ],
         ),
@@ -296,16 +305,20 @@ class _PostCardState extends State<PostCard>
         alignment: Alignment.center,
         children: [
           if (type == 'video')
-            _PostVideoPlayer(url: url)
+            _PostVideoPlayer(
+              key: ValueKey(url),
+              url: url,
+              isActive: index == _currentImageIndex,
+            )
           else
-            _buildNetworkImage(url),
+            _buildNetworkImage(url, isDark),
           _buildHeartAnimation(),
         ],
       ),
     );
   }
 
-  Widget _buildPostImages() {
+  Widget _buildPostImages(bool isDark) {
     if (_mediaCount == 0) {
       return const SizedBox.shrink();
     }
@@ -325,7 +338,7 @@ class _PostCardState extends State<PostCard>
                   });
                 },
                 itemBuilder: (context, index) {
-                  return _buildMediaItem(index);
+                  return _buildMediaItem(index, isDark);
                 },
               ),
             ),
@@ -386,57 +399,78 @@ class _PostCardState extends State<PostCard>
 
   @override
   Widget build(BuildContext context) {
-    final initial = post.userName.isEmpty
-        ? 'U'
-        : post.userName[0].toUpperCase();
+    final initial =
+        post.userName.isEmpty ? 'U' : post.userName[0].toUpperCase();
 
     final hasMedia = _mediaCount > 0;
 
-    return Container(
-      color: Colors.white,
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          PostHeader(
-            username: post.userName,
-            timeAgo: _timeAgo,
-            initial: initial,
-            profileImage: post.avatarUrl,
-            isOwner: widget.isOwner,
-            onDelete: widget.onDelete,
-          ),
-          if (hasMedia) _buildPostImages(),
-          if (post.content.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-              child: Text(
-                post.content,
-                style: const TextStyle(fontSize: 15),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (context, mode, child) {
+        final isDark = mode == ThemeMode.dark;
+
+        final cardColor = isDark
+            ? const Color(0xFF242526)
+            : Colors.white;
+
+        final textColor = isDark
+            ? Colors.white
+            : Colors.black87;
+
+        return Container(
+          color: cardColor,
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PostHeader(
+                username: post.userName,
+                timeAgo: _timeAgo,
+                initial: initial,
+                profileImage: post.avatarUrl,
+                isOwner: widget.isOwner,
+                onEdit: widget.onEdit,
+                onDelete: widget.onDelete,
               ),
-            ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: ReactionButton(
-              isLiked: post.isLiked,
-              isSaved: post.isSaved,
-              likeCount: post.likeCount,
-              onLike: widget.onLike,
-              onSave: widget.onSave,
-              onComment: _openComments,
-            ),
+              if (hasMedia) _buildPostImages(isDark),
+              if (post.content.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                  child: Text(
+                    post.content,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: textColor,
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: ReactionButton(
+                  isLiked: post.isLiked,
+                  isSaved: post.isSaved,
+                  likeCount: post.likeCount,
+                  onLike: widget.onLike,
+                  onSave: widget.onSave,
+                  onComment: _openComments,
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
 class _PostVideoPlayer extends StatefulWidget {
   final String url;
+  final bool isActive;
 
   const _PostVideoPlayer({
+    super.key,
     required this.url,
+    required this.isActive,
   });
 
   @override
@@ -446,32 +480,89 @@ class _PostVideoPlayer extends StatefulWidget {
 class _PostVideoPlayerState extends State<_PostVideoPlayer> {
   VideoPlayerController? _controller;
   bool _hasError = false;
+  bool _isInitializing = false;
 
   @override
   void initState() {
     super.initState();
-    _initializeVideo();
+
+    if (widget.isActive) {
+      _initializeVideo();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _PostVideoPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.url != widget.url) {
+      _resetController();
+
+      if (widget.isActive) {
+        _initializeVideo();
+      }
+
+      return;
+    }
+
+    if (oldWidget.isActive != widget.isActive) {
+      if (widget.isActive) {
+        if (_controller == null && !_isInitializing) {
+          _initializeVideo();
+        }
+      } else {
+        _controller?.pause();
+      }
+    }
+  }
+
+  Future<void> _resetController() async {
+    final oldController = _controller;
+    _controller = null;
+    _hasError = false;
+    _isInitializing = false;
+
+    if (oldController != null) {
+      await oldController.dispose();
+    }
   }
 
   Future<void> _initializeVideo() async {
+    if (_isInitializing || !widget.isActive) return;
+
+    _isInitializing = true;
+
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(widget.url),
+    );
+
+    _controller = controller;
+
     try {
-      final controller = VideoPlayerController.networkUrl(
-        Uri.parse(widget.url),
-      );
-
-      _controller = controller;
-
       await controller.initialize();
+
+      if (!mounted || _controller != controller) {
+        await controller.dispose();
+        return;
+      }
+
       await controller.setLooping(true);
 
-      if (!mounted) return;
+      if (!mounted || _controller != controller) return;
 
-      setState(() {});
+      setState(() {
+        _hasError = false;
+        _isInitializing = false;
+      });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || _controller != controller) {
+        await controller.dispose();
+        return;
+      }
 
       setState(() {
         _hasError = true;
+        _isInitializing = false;
       });
     }
   }
@@ -479,7 +570,11 @@ class _PostVideoPlayerState extends State<_PostVideoPlayer> {
   Future<void> _togglePlayback() async {
     final controller = _controller;
 
-    if (controller == null || !controller.value.isInitialized) return;
+    if (controller == null ||
+        !controller.value.isInitialized ||
+        !widget.isActive) {
+      return;
+    }
 
     if (controller.value.isPlaying) {
       await controller.pause();
@@ -532,9 +627,15 @@ class _PostVideoPlayerState extends State<_PostVideoPlayer> {
         height: 300,
         color: Colors.black,
         alignment: Alignment.center,
-        child: const CircularProgressIndicator(
-          color: Colors.white,
-        ),
+        child: widget.isActive
+            ? const CircularProgressIndicator(
+                color: Colors.white,
+              )
+            : const Icon(
+                Icons.play_circle_outline,
+                color: Colors.white70,
+                size: 48,
+              ),
       );
     }
 

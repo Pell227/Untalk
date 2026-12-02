@@ -154,6 +154,7 @@ class PostModel {
   }
 
   PostModel copyWith({
+    String? content,
     bool? isLiked,
     bool? isSaved,
     int? likeCount,
@@ -166,7 +167,7 @@ class PostModel {
       userId: userId,
       userName: userName,
       avatarUrl: avatarUrl,
-      content: content,
+      content: content ?? this.content,
       imagePath: imagePath,
       media: media ?? this.media,
       imageUrls: imageUrls ?? (media != null ? null : this.imageUrls),
