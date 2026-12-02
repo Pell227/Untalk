@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../components/chat.dart';
 import '../models/chat_model.dart';
-
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -76,7 +76,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   void _openOptionsSheet(ChatModel chat) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).cardColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -95,7 +95,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.black12,
+                  color: Theme.of(sheetContext)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -157,11 +160,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
   @override
   Widget build(BuildContext context) {
     final chats = _visibleChats;
+    final theme = Theme.of(context);
+    final onSurface = theme.colorScheme.onSurface;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.cardColor,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: theme.cardColor,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: const Text(
@@ -224,6 +229,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
   }
 
   Widget _buildSearchBar() {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final hint = theme.colorScheme.onSurface.withValues(alpha: 0.5);
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: TextField(
@@ -232,19 +241,19 @@ class _ChatListScreenState extends State<ChatListScreen> {
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: 'Search chats',
-          hintStyle: const TextStyle(color: Colors.black45),
-          prefixIcon: const Icon(Icons.search_rounded, color: Colors.black45),
+          hintStyle: TextStyle(color: hint),
+          prefixIcon: Icon(Icons.search_rounded, color: hint),
           suffixIcon: _query.isEmpty
               ? null
               : IconButton(
-                  icon: const Icon(Icons.close_rounded, color: Colors.black45),
+                  icon: Icon(Icons.close_rounded, color: hint),
                   onPressed: () {
                     _searchController.clear();
                     setState(() => _query = '');
                   },
                 ),
           filled: true,
-          fillColor: const Color(0xFFF0F2F5),
+          fillColor: isDark ? const Color(0xFF2A2A2A) : Color(0xFFF0F2F5),
           contentPadding: const EdgeInsets.symmetric(vertical: 0),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(24),
@@ -257,6 +266,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   Widget _buildEmptyState() {
     final searching = _query.trim().isNotEmpty;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),

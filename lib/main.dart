@@ -10,6 +10,7 @@ import 'screens/home_screen.dart';
 import 'components/clapperboard.dart';
 import 'screens/chat_list.dart';
 import 'utils/theme_controller.dart';
+import 'components/profileIcon.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -92,35 +93,28 @@ class _MainShellState extends State<MainShell> {
         label: 'Search',
         scanMotion: true,
       ),
-      const NavItem(
+      NavItem(
         icon: Icons.movie_outlined,
         activeIcon: Icons.movie_rounded,
         label: 'Reels',
+        iconBuilder: (color, isActive) => ClapperboardIcon(
+          color: color,
+          filled: isActive,
+          play: isActive,
+        ),
       ),
       NavItem(
         icon: Icons.person_outline_rounded,
         activeIcon: Icons.person_rounded,
         label: 'Menu',
         badgeCount: _notifications,
+        iconBuilder: (color, isActive) => ProfileIcon(
+          color: color, 
+          filled: isActive, 
+          play: isActive
+        ),
       ),
     ];
-
-  const NavItem(
-    icon: Icons.search_outlined,
-    activeIcon: Icons.search_rounded,
-    label: 'Search',
-    scanMotion: true,
-  );
-  NavItem(   // no const here
-    icon: Icons.movie_outlined,
-    activeIcon: Icons.movie_rounded,
-    label: 'Reels',
-    iconBuilder: (color, isActive) => ClapperboardIcon(
-      color: color,
-      filled: isActive,
-      play: isActive,
-    ),
-  );
 
     return Scaffold(
       body: IndexedStack(index: _index, children: _pages),

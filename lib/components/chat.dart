@@ -16,11 +16,16 @@ class ChatListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final primary = cs.primary;
+    final text = cs.onSurface; // main text
+    final subtext = cs.onSurface.withValues(alpha: 0.6); // preview, time
+    final faint = cs.onSurface.withValues(alpha: 0.45); // small icons
     final unread = chat.hasUnread;
 
     return Material(
-      color: Colors.white,
+      color: theme.cardColor,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
@@ -45,24 +50,24 @@ class ChatListTile extends StatelessWidget {
                               fontSize: 16,
                               fontWeight:
                                   unread ? FontWeight.w700 : FontWeight.w600,
-                              color: Colors.black,
+                              color: text,
                             ),
                           ),
                         ),
                         if (chat.isPinned) ...[
                           const SizedBox(width: 4),
-                          const Icon(
+                          Icon(
                             Icons.push_pin_rounded,
                             size: 14,
-                            color: Colors.black45,
+                            color: faint,
                           ),
                         ],
                         if (chat.isMuted) ...[
                           const SizedBox(width: 4),
-                          const Icon(
+                          Icon(
                             Icons.notifications_off_rounded,
                             size: 14,
-                            color: Colors.black45,
+                            color: faint,
                           ),
                         ],
                       ],
@@ -81,15 +86,15 @@ class ChatListTile extends StatelessWidget {
                               fontSize: 14,
                               fontWeight:
                                   unread ? FontWeight.w600 : FontWeight.w400,
-                              color: unread ? Colors.black87 : Colors.black54,
+                              color: unread ? text : subtext,
                             ),
                           ),
                         ),
                         Text(
                           ' · ${_formatTime(chat.lastMessageAt)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: Colors.black54,
+                            color: subtext,
                           ),
                         ),
                       ],
@@ -98,7 +103,7 @@ class ChatListTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              _buildTrailing(primary),
+              _buildTrailing(primary, faint),
             ],
           ),
         ),
@@ -106,14 +111,14 @@ class ChatListTile extends StatelessWidget {
     );
   }
 
-  Widget _buildTrailing(Color primary) {
+  Widget _buildTrailing(Color primary, Color faint) {
     if (chat.hasUnread) {
       final text = chat.unreadCount > 99 ? '99+' : '${chat.unreadCount}';
       return Container(
         constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: chat.isMuted ? Colors.black38 : primary,
+          color: chat.isMuted ? Colors.grey.shade600 : primary,
           borderRadius: BorderRadius.circular(11),
         ),
         alignment: Alignment.center,
@@ -132,7 +137,7 @@ class ChatListTile extends StatelessWidget {
       return Icon(
         chat.lastMessageIsRead ? Icons.done_all_rounded : Icons.done_rounded,
         size: 18,
-        color: chat.lastMessageIsRead ? primary : Colors.black38,
+        color: chat.lastMessageIsRead ? primary : faint,
       );
     }
 

@@ -83,18 +83,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 MaterialPageRoute(builder: (_) => const NotificationsScreen())
               );
             },
-            icon: const Icon(Icons.favorite_border, color: Colors.black),
+            icon: const Icon(Icons.notifications_none, color: Colors.black),
           ),
-          IconButton(
-            onPressed: () {
-              Navigator.push(
-                context, 
-                MaterialPageRoute(builder: (_) => const ChatListScreen()),
-              );
-            },
-            icon: const Icon(Icons.chat_bubble_outline, color: Colors.black),
-          ),
-          const SizedBox(width: 8),
         ],
       ),
 
