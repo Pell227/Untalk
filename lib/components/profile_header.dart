@@ -38,7 +38,6 @@ class ProfileHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // COVER PHOTO
         Stack(
           clipBehavior: Clip.none,
           children: [
@@ -68,7 +67,6 @@ class ProfileHeader extends StatelessWidget {
 
         const SizedBox(height: 60),
 
-        // PROFILE INFORMATION
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
@@ -101,15 +99,12 @@ class ProfileHeader extends StatelessWidget {
 
               const SizedBox(height: 22),
 
-              // PROFILE STATISTICS
               Row(
                 children: [
                   // POSTS
                   Expanded(
                     child: _buildStat(label: 'Posts', count: postsCount),
                   ),
-
-                  // FOLLOWERS
                   Expanded(
                     child: StreamBuilder<int>(
                       stream: followService.watchFollowersCount(uid),
@@ -123,7 +118,6 @@ class ProfileHeader extends StatelessWidget {
                     ),
                   ),
 
-                  // FOLLOWING
                   Expanded(
                     child: StreamBuilder<int>(
                       stream: followService.watchFollowingCount(uid),
@@ -145,7 +139,6 @@ class ProfileHeader extends StatelessWidget {
     );
   }
 
-  // STATISTIK YANG TIDAK BISA DIKLIK
   Widget _buildStat({required String label, required int count}) {
     return Column(
       children: [
@@ -159,7 +152,6 @@ class ProfileHeader extends StatelessWidget {
     );
   }
 
-  // STATISTIK YANG BISA DIKLIK
   Widget _buildClickableStat({
     required String label,
     required int count,
