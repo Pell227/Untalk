@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../components/chat.dart';
 import '../models/chat_model.dart';
+import '../utils/chat_utils.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -11,26 +12,32 @@ class ChatListScreen extends StatefulWidget {
 }
 
 class _ChatListScreenState extends State<ChatListScreen> {
-  late List<ChatModel> _chats;
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+
+  List<ChatModel> get _chats => chatsNotifier.value;
 
   @override
   void initState() {
     super.initState();
-    _chats = _sampleData();
+    chatsNotifier.addListener(_onChatsChanged);
   }
 
   @override
   void dispose() {
+    chatsNotifier.removeListener(_onChatsChanged);
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onChatsChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadChats() async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
-    setState(() => _chats = _sampleData());
+    chatsNotifier.value = sampleChats();
   }
 
   List<ChatModel> get _visibleChats {
@@ -47,14 +54,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
   }
 
   void _update(String id, ChatModel Function(ChatModel) fn) {
-    setState(() {
-      final i = _chats.indexWhere((c) => c.id == id);
-      if (i != -1) _chats[i] = fn(_chats[i]);
-    });
+    chatsNotifier.value = [
+      for (final c in _chats) c.id == id ? fn(c) : c,
+    ];
   }
 
   void _delete(ChatModel chat) {
-    setState(() => _chats.removeWhere((c) => c.id == chat.id));
+    chatsNotifier.value = _chats.where((c) => c.id != chat.id).toList();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -63,7 +69,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
           duration: const Duration(seconds: 3),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () => setState(() => _chats.add(chat)),
+            onPressed: () => chatsNotifier.value = [..._chats, chat],
           ),
         ),
       );
@@ -169,12 +175,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
         backgroundColor: theme.cardColor,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'Chats',
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.bold,
-            color: Colors.black,
+            color: onSurface,
           ),
         ),
         actions: [
@@ -182,7 +188,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
             tooltip: 'New message',
             onPressed: () {
             },
-            icon: const Icon(Icons.edit_square, color: Colors.black),
+            icon: Icon(Icons.edit_square, color: onSurface),
           ),
           const SizedBox(width: 4),
         ],
@@ -281,15 +287,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     ? Icons.search_off_rounded
                     : Icons.chat_bubble_outline_rounded,
                 size: 72,
-                color: Colors.black26,
+                color: onSurface.withValues(alpha: 0.25),
               ),
               const SizedBox(height: 12),
               Text(
                 searching ? 'No chats found' : 'No conversations yet',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: Colors.black54,
+                  color: onSurface.withValues(alpha: 0.6),
                 ),
               ),
             ],

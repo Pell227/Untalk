@@ -2,15 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import 'firebase_options.dart';
-import 'screens/splash_screen.dart';
 import 'components/navbar.dart';
 import 'components/navbar_anim.dart';
+import 'components/clapperboard.dart';
+import 'components/profileIcon.dart';
+import 'components/chat_bird.dart';
+
+import 'screens/splash_screen.dart';
 import 'screens/profile.dart';
 import 'screens/home_screen.dart';
-import 'components/clapperboard.dart';
 import 'screens/chat_list.dart';
+
+import 'models/chat_model.dart';
+
+import 'utils/chat_utils.dart';
 import 'utils/theme_controller.dart';
-import 'components/profileIcon.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -67,7 +73,7 @@ class _MainShellState extends State<MainShell> {
 
   final List<Widget> _pages = const [
     HomeScreen(),
-    ChatListScreen(),
+    Center(child: Text('Friends')),
     Center(child: Text('Search')),
     Center(child: Text('Reels')),
     ProfileScreen(),
@@ -116,8 +122,36 @@ class _MainShellState extends State<MainShell> {
       ),
     ];
 
+  Widget _buildBird(int itemCount) {
+    const scale = 0.9;
+    final boundaryX = MediaQuery.sizeOf(context).width / itemCount * 4;
+
+    return Positioned(
+      left: boundaryX - ChatBird.bodyCenterX * scale,
+      bottom: 0,
+      child: ValueListenableBuilder<List<ChatModel>>(
+        valueListenable: chatsNotifier,
+        builder: (context, chats, _) => ChatBird(
+          scale: scale,
+          unreadCount: unreadMessageCount(chats),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ChatListScreen()),
+          ),
+          onLongPress: simulateIncomingMessage,
+        ),
+      ),
+    );
+  }
+
     return Scaffold(
-      body: IndexedStack(index: _index, children: _pages),
+      body: Stack(
+        fit: StackFit.expand, 
+        children: [
+          IndexedStack(index: _index, children: _pages),
+          _buildBird(items.length)  
+          ],
+        ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: AnimatedNavTransitionOverlay(
