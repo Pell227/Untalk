@@ -1,4 +1,3 @@
-
 import '../models/user_model.dart';
 
 const List<UserModel> dummyUsers = [
