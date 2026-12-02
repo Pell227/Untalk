@@ -1,5 +1,5 @@
-
 import 'package:flutter/material.dart';
+
 import 'post_header.dart';
 
 class PostCard extends StatelessWidget {
@@ -79,10 +79,7 @@ class PostCard extends StatelessWidget {
 
           // Tombol interaksi sementara
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 8,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               children: [
                 IconButton(
@@ -115,10 +112,7 @@ class PostCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Text(
               '$likes likes',
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
           ),
 
@@ -129,16 +123,11 @@ class PostCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: RichText(
               text: TextSpan(
-                style: const TextStyle(
-                  color: Colors.black,
-                  fontSize: 13,
-                ),
+                style: const TextStyle(color: Colors.black, fontSize: 13),
                 children: [
                   TextSpan(
                     text: '$username ',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   TextSpan(text: caption),
                 ],
@@ -153,10 +142,7 @@ class PostCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Text(
               'View all $comments comments',
-              style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
             ),
           ),
 
@@ -167,7 +153,6 @@ class PostCard extends StatelessWidget {
     );
   }
 
-  // Menu titik tiga
   void _showPostMenu(BuildContext context) {
     showModalBottomSheet(
       context: context,
