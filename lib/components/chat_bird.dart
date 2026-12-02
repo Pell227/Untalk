@@ -1,7 +1,5 @@
 import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-
 import '../utils/app_colors.dart';
 
 class ChatBird extends StatefulWidget {
@@ -226,7 +224,6 @@ class _ChatBirdState extends State<ChatBird> with TickerProviderStateMixin {
   }
 }
 
-/// Same look as the badges on the nav bar.
 class _CountBadge extends StatelessWidget {
   final int count;
   final Color ringColor;
@@ -258,8 +255,6 @@ class _CountBadge extends StatelessWidget {
   }
 }
 
-/// Draws the bird on a 54x44 grid (scaled to the widget size).
-/// The bird is drawn facing left, feet on the bottom edge of the grid.
 class _BirdPainter extends CustomPainter {
   final double scale;
   final double breathe;
@@ -281,16 +276,14 @@ class _BirdPainter extends CustomPainter {
     required this.wing,
   });
 
-  static const Color _bodyColor = AppColors.secondary; // coral
-  static const Color _wingColor = AppColors.primary; // purple
+  static const Color _bodyColor = AppColors.secondary; 
+  static const Color _wingColor = AppColors.primary; 
   static const Color _beakColor = Color(0xFFF7B928);
   static const Color _eyeColor = Color(0xFF232738);
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(scale);
-    // Bird origin: leaves room on the left for the sound arcs and on top for
-    // the hop. `hop` lifts the whole bird (feet included).
     canvas.translate(14, 8 - hop);
 
     final body = Paint()
@@ -312,20 +305,17 @@ class _BirdPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..isAntiAlias = true;
 
-    // --- Legs (stay put while the body breathes / tilts) ----------------------
     for (final x in const [17.0, 23.0]) {
       canvas.drawLine(Offset(x, 28), Offset(x, 35), legPaint);
-      canvas.drawLine(Offset(x, 35), Offset(x - 2.5, 35), legPaint); // toes
+      canvas.drawLine(Offset(x, 35), Offset(x - 2.5, 35), legPaint);
     }
 
-    // --- Body group: breathes, tilts back around the hips ---------------------
     canvas.save();
     canvas.translate(0, breathe);
     canvas.translate(20, 28);
     canvas.rotate(tilt);
     canvas.translate(-20, -28);
 
-    // Tail
     final tail = Path()
       ..moveTo(27, 19)
       ..quadraticBezierTo(36, 17, 39, 24)
@@ -333,23 +323,20 @@ class _BirdPainter extends CustomPainter {
       ..close();
     canvas.drawPath(tail, wingPaint);
 
-    // Body + head
     canvas.drawOval(const Rect.fromLTRB(9, 12.5, 31, 29.5), body);
     canvas.drawCircle(const Offset(14, 14), 7, body);
 
-    // Wing (hinged at its front end so it can flutter)
     canvas.save();
     canvas.translate(19, 21.5);
     canvas.rotate(-0.25 + wing);
     canvas.drawOval(const Rect.fromLTRB(-3, -3.5, 9, 3.5), wingPaint);
     canvas.restore();
 
-    // Beak: two halves hinged at the mouth corner.
     const hinge = Offset(7.8, 15.0);
 
     canvas.save();
     canvas.translate(hinge.dx, hinge.dy);
-    canvas.rotate(beakOpen * 0.4); // upper half swings up
+    canvas.rotate(beakOpen * 0.4);
     canvas.translate(-hinge.dx, -hinge.dy);
     canvas.drawPath(
       Path()
@@ -363,7 +350,7 @@ class _BirdPainter extends CustomPainter {
 
     canvas.save();
     canvas.translate(hinge.dx, hinge.dy);
-    canvas.rotate(-beakOpen * 0.3); // lower half swings down
+    canvas.rotate(-beakOpen * 0.3);
     canvas.translate(-hinge.dx, -hinge.dy);
     canvas.drawPath(
       Path()
@@ -375,7 +362,6 @@ class _BirdPainter extends CustomPainter {
     );
     canvas.restore();
 
-    // Eye (squashes flat when blinking)
     canvas.save();
     canvas.translate(13, 12.4);
     canvas.scale(1, 1 - blink * 0.9);
@@ -387,7 +373,6 @@ class _BirdPainter extends CustomPainter {
     );
     canvas.restore();
 
-    // Sound arcs coming out of the beak.
     if (arcs > 0 && arcs < 1) {
       const tip = Offset(2.6, 14.6);
       for (var k = 0; k < 3; k++) {
@@ -402,7 +387,7 @@ class _BirdPainter extends CustomPainter {
           ..isAntiAlias = true;
         canvas.drawArc(
           Rect.fromCircle(center: tip, radius: 3.0 + local * 8.0),
-          math.pi - 0.8, // pointing left
+          math.pi - 0.8,
           1.6,
           false,
           arcPaint,
@@ -410,7 +395,7 @@ class _BirdPainter extends CustomPainter {
       }
     }
 
-    canvas.restore(); // end body group
+    canvas.restore();
   }
 
   @override

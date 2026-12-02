@@ -15,7 +15,6 @@ class _ReelsScreenState extends State<ReelsScreen> {
   final ReelsApiService _reelsService = ReelsApiService();
   final FollowService _followService = FollowService();
 
-  // Ganti atau tambah akun Instagram publik sesuai kebutuhan tab For You
   final List<String> _publicCreators = [
     'https://www.instagram.com/googleindonesia/',
   ];

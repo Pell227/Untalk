@@ -48,7 +48,6 @@ class WelcomeScreen extends StatelessWidget {
           bottom: false,
           child: Column(
             children: [
-              // Bagian Atas: Ilustrasi 3 Chat Bubble Karakter
               Expanded(
                 flex: 56,
                 child: Padding(
@@ -65,7 +64,6 @@ class WelcomeScreen extends StatelessWidget {
                 ),
               ),
 
-              // Bagian Bawah: Kartu Putih Membulat (WELCOME TO UNTALK + Pill Buttons)
               Expanded(
                 flex: 44,
                 child: Container(
@@ -135,7 +133,6 @@ class WelcomeScreen extends StatelessWidget {
 
                       const Spacer(),
 
-                      // Tombol Pill Ganda: SIGN IN (Gradasi) & SIGN UP (Abu-abu)
                       Container(
                         height: 54,
                         decoration: BoxDecoration(
@@ -144,7 +141,6 @@ class WelcomeScreen extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            // Tombol SIGN IN (Gradasi #AB1FCA -> #F87572)
                             Expanded(
                               child: GestureDetector(
                                 onTap: () => _openWithFlightLoading(
@@ -187,7 +183,6 @@ class WelcomeScreen extends StatelessWidget {
                               ),
                             ),
 
-                            // Tombol SIGN UP (Abu-abu)
                             Expanded(
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
@@ -254,7 +249,6 @@ class _UntalkChatIllustrationPainter extends CustomPainter {
       ..color = const Color(0xFF1A1A24)
       ..style = PaintingStyle.fill;
 
-    // 1. Bubble Kanan Atas
     final topBubble = RRect.fromRectAndRadius(
       Rect.fromLTWH(w * 0.36, h * 0.04, w * 0.48, h * 0.33),
       const Radius.circular(24),
@@ -262,7 +256,6 @@ class _UntalkChatIllustrationPainter extends CustomPainter {
     canvas.drawRRect(topBubble, bubbleFill);
     canvas.drawRRect(topBubble, bubbleBorder);
 
-    // Ekor bubble kanan atas
     final topTail = Path()
       ..moveTo(w * 0.68, h * 0.37)
       ..lineTo(w * 0.62, h * 0.46)
@@ -270,7 +263,6 @@ class _UntalkChatIllustrationPainter extends CustomPainter {
       ..close();
     canvas.drawPath(topTail, bubbleFill);
 
-    // Karakter 1 (Kanan Atas)
     canvas.drawCircle(Offset(w * 0.65, h * 0.19), w * 0.075, ink);
     final hair1 = Path()
       ..addArc(
@@ -300,7 +292,6 @@ class _UntalkChatIllustrationPainter extends CustomPainter {
       ink,
     );
 
-    // 2. Bubble Kiri Tengah
     final leftBubble = RRect.fromRectAndRadius(
       Rect.fromLTWH(w * 0.04, h * 0.24, w * 0.54, h * 0.56),
       const Radius.circular(28),
@@ -308,7 +299,6 @@ class _UntalkChatIllustrationPainter extends CustomPainter {
     canvas.drawRRect(leftBubble, bubbleFill);
     canvas.drawRRect(leftBubble, bubbleBorder);
 
-    // Ekor bubble kiri tengah
     final leftTail = Path()
       ..moveTo(w * 0.58, h * 0.62)
       ..lineTo(w * 0.67, h * 0.56)
@@ -316,7 +306,6 @@ class _UntalkChatIllustrationPainter extends CustomPainter {
       ..close();
     canvas.drawPath(leftTail, bubbleFill);
 
-    // Baju Karakter 2 (Gradasi Ungu-Coral)
     final shirt2 = Paint()
       ..shader = const LinearGradient(
         colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
@@ -330,7 +319,6 @@ class _UntalkChatIllustrationPainter extends CustomPainter {
     canvas.drawPath(shirtPath2, shirt2);
     canvas.drawPath(shirtPath2, ink);
 
-    // Kepala & Rambut Karakter 2
     canvas.drawCircle(Offset(w * 0.31, h * 0.47), w * 0.095, bubbleFill);
     canvas.drawCircle(Offset(w * 0.31, h * 0.47), w * 0.095, ink);
     final hair2 = Path()
@@ -352,7 +340,6 @@ class _UntalkChatIllustrationPainter extends CustomPainter {
       ink,
     );
 
-    // 3. Bubble Kanan Bawah
     final rightBubble = RRect.fromRectAndRadius(
       Rect.fromLTWH(w * 0.52, h * 0.45, w * 0.44, h * 0.46),
       const Radius.circular(24),
@@ -360,7 +347,6 @@ class _UntalkChatIllustrationPainter extends CustomPainter {
     canvas.drawRRect(rightBubble, bubbleFill);
     canvas.drawRRect(rightBubble, bubbleBorder);
 
-    // Ekor bubble kanan bawah
     final rightTail = Path()
       ..moveTo(w * 0.52, h * 0.56)
       ..lineTo(w * 0.43, h * 0.59)
@@ -368,7 +354,6 @@ class _UntalkChatIllustrationPainter extends CustomPainter {
       ..close();
     canvas.drawPath(rightTail, bubbleFill);
 
-    // Karakter 3 (Kanan Bawah)
     canvas.drawCircle(Offset(w * 0.75, h * 0.63), w * 0.082, ink);
     final hair3 = Path()
       ..addArc(

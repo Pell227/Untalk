@@ -5,14 +5,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'firebase_options.dart';
 
-// Components
 import 'components/chat_bird.dart';
 import 'components/clapperboard.dart';
 import 'components/navbar.dart';
 import 'components/navbar_anim.dart';
 import 'components/profileIcon.dart';
 
-// Screens
 import 'screens/splash_screen.dart';
 import 'screens/profile.dart';
 import 'screens/home_screen.dart';
@@ -21,29 +19,20 @@ import 'screens/reels_screen.dart';
 import 'screens/chat_list.dart';
 import 'screens/search_screen.dart';
 
-// Models and Utils
 import 'models/chat_model.dart';
 import 'utils/chat_utils.dart';
 import 'utils/theme_controller.dart';
 
-// ==========================================
-// INITIALIZATION
-// ==========================================
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Load environment variables
   await dotenv.load(fileName: '.env');
 
-  // Initialize Firebase (ONLY ONCE)
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  // Get Supabase configuration
   final supabaseUrl = dotenv.env['SUPABASE_URL'];
   final supabaseKey = dotenv.env['SUPABASE_ANON_KEY'];
 
-  // Validate Supabase configuration
   if (supabaseUrl == null ||
       supabaseUrl.isEmpty ||
       supabaseKey == null ||
@@ -53,16 +42,10 @@ Future<void> main() async {
     );
   }
 
-  // Initialize Supabase (ONLY ONCE)
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
 
-  // Run application
   runApp(const DemoApp());
 }
-
-// ==========================================
-// MAIN APPLICATION
-// ==========================================
 
 class DemoApp extends StatelessWidget {
   const DemoApp({super.key});
@@ -102,10 +85,6 @@ class DemoApp extends StatelessWidget {
   }
 }
 
-// ==========================================
-// MAIN NAVIGATION SHELL
-// ==========================================
-
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -119,7 +98,6 @@ class _MainShellState extends State<MainShell> {
   final int _friendRequests = 3;
   final int _notifications = 12;
 
-  // Main navigation pages
   final List<Widget> _pages = const [
     HomeScreen(),
     FriendsScreen(),
@@ -127,10 +105,6 @@ class _MainShellState extends State<MainShell> {
     ReelsScreen(),
     ProfileScreen(),
   ];
-
-  // ==========================================
-  // CHAT BIRD
-  // ==========================================
 
   Widget _buildBird(int itemCount) {
     const scale = 0.9;
@@ -158,10 +132,6 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
-
-  // ==========================================
-  // BUILD NAVIGATION
-  // ==========================================
 
   @override
   Widget build(BuildContext context) {
@@ -210,12 +180,10 @@ class _MainShellState extends State<MainShell> {
         children: [
           IndexedStack(index: _index, children: _pages),
 
-          // Floating Chat Bird
           _buildBird(items.length),
         ],
       ),
 
-      // Bottom Navigation Bar
       bottomNavigationBar: SafeArea(
         top: false,
         child: AnimatedNavTransitionOverlay(

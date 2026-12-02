@@ -165,7 +165,6 @@ class _RegisterScreenState extends State<RegisterScreen>
 
       if (!mounted) return;
 
-      // Tampilkan onboarding jika belum selesai
       if (!onboardingCompleted) {
         await showUntalkOnboarding(context);
 
@@ -596,7 +595,6 @@ class _RegisterScreenState extends State<RegisterScreen>
                           children: [
                             SizedBox(height: 12.0 + (6.0 * t)),
 
-                            // Logo Tulisan UNTALK
                             ShaderMask(
                               blendMode: BlendMode.srcIn,
                               shaderCallback: (bounds) =>
