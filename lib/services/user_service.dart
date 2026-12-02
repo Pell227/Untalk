@@ -27,10 +27,12 @@ class UserService {
   Future<void> createIfMissing(User user) async {
     final ref = _users.doc(user.uid);
     final snap = await ref.get();
+
     if (snap.exists) return;
 
     final email = user.email ?? '';
     final displayName = user.displayName ?? '';
+
     final name = displayName.isNotEmpty
         ? displayName
         : (email.isNotEmpty ? email.split('@').first : 'Pengguna UNTALK');
@@ -38,10 +40,14 @@ class UserService {
     await ref.set({
       'uid': user.uid,
       'name': name,
-      'bio': '',
       'email': email,
-      if (user.photoURL != null && user.photoURL!.isNotEmpty)
-        'photoUrl': user.photoURL,
+      'bio': '',
+      'photoUrl': user.photoURL,
+      'coverUrl': null,
+      'interests': <String>[],
+      'country': null,
+      'city': null,
+      'onboardingCompleted': false,
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
@@ -57,6 +63,27 @@ class UserService {
       'name': name,
       'bio': bio,
       if (photoUrl != null && photoUrl.isNotEmpty) 'photoUrl': photoUrl,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  Future<void> completeOnboarding({
+    required String uid,
+    required String bio,
+    required List<String> interests,
+    String? photoUrl,
+    String? coverUrl,
+    String? country,
+    String? city,
+  }) async {
+    await _users.doc(uid).set({
+      'bio': bio,
+      'interests': interests,
+      'photoUrl': photoUrl,
+      'coverUrl': coverUrl,
+      'country': country,
+      'city': city,
+      'onboardingCompleted': true,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
@@ -86,5 +113,31 @@ class UserService {
     };
 
     await _users.doc(uid).set(data, SetOptions(merge: true));
+  }
+
+  Future<bool> isOnboardingCompleted(String uid) async {
+    final doc = await _users.doc(uid).get();
+
+    if (!doc.exists) {
+      return false;
+    }
+
+    final data = doc.data();
+
+    return data?['onboardingCompleted'] == true;
+  }
+
+  Future<void> updateRegistrationDetails({
+    required String uid,
+    required String name,
+    required String altName,
+    DateTime? dateOfBirth,
+  }) async {
+    await _users.doc(uid).set({
+      'name': name,
+      'altName': altName,
+      if (dateOfBirth != null) 'dateOfBirth': Timestamp.fromDate(dateOfBirth),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 }

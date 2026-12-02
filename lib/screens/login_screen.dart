@@ -6,6 +6,8 @@ import '../components/animated_auth_background.dart';
 import 'register_screen.dart';
 import 'verification_screen.dart';
 import '../forgot_password.dart';
+import '../services/user_service.dart';
+import 'onboarding/onboarding_dialog.dart';
 
 class LoginScreen extends StatefulWidget {
   final bool playIntro;
@@ -109,10 +111,7 @@ class _LoginScreenState extends State<LoginScreen>
       });
       try {
         final email = _emailController.text.trim();
-        await _authService.login(
-          email,
-          _passwordController.text.trim(),
-        );
+        await _authService.login(email, _passwordController.text.trim());
 
         if (!mounted) return;
         Navigator.pushReplacement(
@@ -157,10 +156,12 @@ class _LoginScreenState extends State<LoginScreen>
 
   Future<void> _handleSocialLogin(String provider) async {
     if (_isLoading) return;
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
+
     try {
       if (provider == 'Google') {
         await _authService.signInWithGoogle();
@@ -169,14 +170,35 @@ class _LoginScreenState extends State<LoginScreen>
       }
 
       if (!mounted) return;
+
+      final user = FirebaseAuth.instance.currentUser;
+
+      if (user == null) {
+        throw Exception('Pengguna tidak ditemukan.');
+      }
+
+      final onboardingCompleted = await UserService().isOnboardingCompleted(
+        user.uid,
+      );
+
+      if (!mounted) return;
+
+      if (!onboardingCompleted) {
+        await showUntalkOnboarding(context);
+
+        if (!mounted) return;
+      }
+
       Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
+
       setState(() {
         _errorMessage = 'Gagal login $provider: ${e.message}';
       });
     } catch (e) {
       if (!mounted) return;
+
       setState(() {
         _errorMessage = 'Login $provider dibatalkan atau gagal.';
       });
@@ -240,9 +262,7 @@ class _LoginScreenState extends State<LoginScreen>
       padding: const EdgeInsets.fromLTRB(24, 28, 24, 44),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.95),
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(34),
-        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFFAB1FCA).withValues(alpha: 0.12),
@@ -271,10 +291,7 @@ class _LoginScreenState extends State<LoginScreen>
                   ? 'Pilih akun tersimpan atau masukkan akun lain'
                   : 'Masukkan email dan kata sandi untuk melanjutkan',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.grey.shade700,
-              ),
+              style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
             ),
 
             // Daftar Akun yang Pernah Dibuat / Login di Perangkat
@@ -388,14 +405,10 @@ class _LoginScreenState extends State<LoginScreen>
               },
               decoration: InputDecoration(
                 hintText: 'email@domain.com',
-                hintStyle: TextStyle(
-                  color: Colors.grey.shade400,
-                  fontSize: 14,
-                ),
+                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
                 prefixIcon: Icon(
                   Icons.mail_outline_rounded,
-                  color:
-                      hasError ? Colors.red.shade600 : Colors.grey.shade700,
+                  color: hasError ? Colors.red.shade600 : Colors.grey.shade700,
                   size: 20,
                 ),
                 filled: true,
@@ -460,14 +473,10 @@ class _LoginScreenState extends State<LoginScreen>
               },
               decoration: InputDecoration(
                 hintText: 'Kata Sandi',
-                hintStyle: TextStyle(
-                  color: Colors.grey.shade400,
-                  fontSize: 14,
-                ),
+                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
                 prefixIcon: Icon(
                   Icons.lock_outline_rounded,
-                  color:
-                      hasError ? Colors.red.shade600 : Colors.grey.shade700,
+                  color: hasError ? Colors.red.shade600 : Colors.grey.shade700,
                   size: 20,
                 ),
                 filled: true,
@@ -588,10 +597,7 @@ class _LoginScreenState extends State<LoginScreen>
                 decoration: BoxDecoration(
                   color: Colors.red.shade50,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.red.shade400,
-                    width: 1.2,
-                  ),
+                  border: Border.all(color: Colors.red.shade400, width: 1.2),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -624,10 +630,7 @@ class _LoginScreenState extends State<LoginScreen>
               height: 52,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFFAB1FCA),
-                    Color(0xFFF87572),
-                  ],
+                  colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
                 ),
                 borderRadius: BorderRadius.circular(30),
                 boxShadow: [
@@ -670,22 +673,15 @@ class _LoginScreenState extends State<LoginScreen>
 
             Row(
               children: [
-                Expanded(
-                  child: Divider(color: Colors.grey.shade300),
-                ),
+                Expanded(child: Divider(color: Colors.grey.shade300)),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
                     'atau',
-                    style: TextStyle(
-                      color: Colors.grey.shade500,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
                   ),
                 ),
-                Expanded(
-                  child: Divider(color: Colors.grey.shade300),
-                ),
+                Expanded(child: Divider(color: Colors.grey.shade300)),
               ],
             ),
             const SizedBox(height: 18),
@@ -724,10 +720,7 @@ class _LoginScreenState extends State<LoginScreen>
               children: [
                 Text(
                   'Belum punya akun? ',
-                  style: TextStyle(
-                    color: Colors.grey.shade700,
-                    fontSize: 13.5,
-                  ),
+                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13.5),
                 ),
                 GestureDetector(
                   onTap: () {
@@ -759,9 +752,7 @@ class _LoginScreenState extends State<LoginScreen>
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          const Positioned.fill(
-            child: AnimatedAuthBackground(),
-          ),
+          const Positioned.fill(child: AnimatedAuthBackground()),
 
           SafeArea(
             child: LayoutBuilder(
@@ -793,8 +784,9 @@ class _LoginScreenState extends State<LoginScreen>
                                   child: IconButton(
                                     onPressed: () => Navigator.pop(context),
                                     style: IconButton.styleFrom(
-                                      backgroundColor: Colors.white
-                                          .withValues(alpha: 0.85),
+                                      backgroundColor: Colors.white.withValues(
+                                        alpha: 0.85,
+                                      ),
                                     ),
                                     icon: const Icon(
                                       Icons.arrow_back_ios_new_rounded,
@@ -810,16 +802,22 @@ class _LoginScreenState extends State<LoginScreen>
                             // Logo Tulisan UNTALK
                             ShaderMask(
                               blendMode: BlendMode.srcIn,
-                              shaderCallback: (bounds) => const LinearGradient(
-                                colors: [
-                                  Color(0xFFAB1FCA),
-                                  Color(0xFFF87572),
-                                ],
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                              ).createShader(
-                                Rect.fromLTWH(0, 0, bounds.width, bounds.height),
-                              ),
+                              shaderCallback: (bounds) =>
+                                  const LinearGradient(
+                                    colors: [
+                                      Color(0xFFAB1FCA),
+                                      Color(0xFFF87572),
+                                    ],
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                  ).createShader(
+                                    Rect.fromLTWH(
+                                      0,
+                                      0,
+                                      bounds.width,
+                                      bounds.height,
+                                    ),
+                                  ),
                               child: Text(
                                 'UNTALK',
                                 style: TextStyle(

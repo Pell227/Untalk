@@ -101,6 +101,7 @@ class _MainShellState extends State<MainShell> {
 
   Widget _buildBird(int itemCount) {
     const scale = 0.9;
+
     final boundaryX = MediaQuery.sizeOf(context).width / itemCount * 4;
 
     return Positioned(
