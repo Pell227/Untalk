@@ -412,16 +412,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 6, 10, 8),
+          padding: const EdgeInsets.fromLTRB(12, 6, 10, 8),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              IconButton(
-                tooltip: 'Attach',
-                onPressed: () {
-                },
-                icon: Icon(Icons.add_circle_rounded, color: cs.primary),
-              ),
               Expanded(
                 child: TextField(
                   controller: _input,
