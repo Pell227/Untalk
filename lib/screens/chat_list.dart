@@ -1,8 +1,10 @@
+import 'package:facebook/screens/chat_bubble.dart';
 import 'package:flutter/material.dart';
 
 import '../components/chat.dart';
 import '../models/chat_model.dart';
 import '../utils/chat_utils.dart';
+import '../components/bubble.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -77,6 +79,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   void _openChat(ChatModel chat) {
     _update(chat.id, (c) => c.copyWith(unreadCount: 0));
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ChatRoomScreen(chat: chat)),
+    );
   }
 
   void _openOptionsSheet(ChatModel chat) {
