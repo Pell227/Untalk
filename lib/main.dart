@@ -7,6 +7,8 @@ import 'components/navbar.dart';
 import 'components/navbar_anim.dart';
 import 'screens/profile.dart';
 import 'screens/home_screen.dart';
+import 'components/clapperboard.dart';
+import 'screens/chat_list.dart';
 import 'utils/theme_controller.dart';
 
 void main() async {
@@ -64,7 +66,7 @@ class _MainShellState extends State<MainShell> {
 
   final List<Widget> _pages = const [
     HomeScreen(),
-    Center(child: Text('Friends')),
+    ChatListScreen(),
     Center(child: Text('Search')),
     Center(child: Text('Reels')),
     ProfileScreen(),
@@ -88,6 +90,7 @@ class _MainShellState extends State<MainShell> {
         icon: Icons.search_outlined,
         activeIcon: Icons.search_rounded,
         label: 'Search',
+        scanMotion: true,
       ),
       const NavItem(
         icon: Icons.movie_outlined,
@@ -101,6 +104,23 @@ class _MainShellState extends State<MainShell> {
         badgeCount: _notifications,
       ),
     ];
+
+  const NavItem(
+    icon: Icons.search_outlined,
+    activeIcon: Icons.search_rounded,
+    label: 'Search',
+    scanMotion: true,
+  );
+  NavItem(   // no const here
+    icon: Icons.movie_outlined,
+    activeIcon: Icons.movie_rounded,
+    label: 'Reels',
+    iconBuilder: (color, isActive) => ClapperboardIcon(
+      color: color,
+      filled: isActive,
+      play: isActive,
+    ),
+  );
 
     return Scaffold(
       body: IndexedStack(index: _index, children: _pages),
