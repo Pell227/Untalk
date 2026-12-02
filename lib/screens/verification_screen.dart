@@ -146,11 +146,12 @@ class _VerificationScreenState extends State<VerificationScreen> {
           content: Text('Akun berhasil diverifikasi! Silakan masuk.'),
         ),
       );
-      Navigator.pushReplacement(
+      Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
           builder: (_) => const LoginScreen(playIntro: false),
         ),
+        (route) => false,
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -158,7 +159,11 @@ class _VerificationScreenState extends State<VerificationScreen> {
           content: Text('Verifikasi berhasil! Selamat datang di UNTALK.'),
         ),
       );
-      Navigator.pushReplacementNamed(context, '/home');
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        '/home',
+        (route) => false,
+      );
     }
   }
 
@@ -416,7 +421,6 @@ class _VerificationScreenState extends State<VerificationScreen> {
   }
 }
 
-/// Banner Notifikasi Melayang di Bagian Atas Layar
 class _TopOtpNotificationBanner extends StatefulWidget {
   final String code;
   final String email;
