@@ -90,11 +90,13 @@ class _LoginScreenState extends State<LoginScreen>
         );
       } on FirebaseAuthException catch (e) {
         if (!mounted) return;
-        String pesan = 'Login gagal. Periksa email dan kata sandi.';
-        if (e.code == 'user-not-found' ||
-            e.code == 'wrong-password' ||
-            e.code == 'invalid-credential') {
-          pesan = 'Email atau kata sandi salah.';
+        String pesan = 'Login gagal. Periksa kembali data kamu.';
+        if (e.code == 'user-not-found') {
+          pesan = 'Akun belum terdaftar. Silakan buat akun terlebih dahulu.';
+        } else if (e.code == 'wrong-password') {
+          pesan = 'Kata sandi salah. Silakan coba lagi.';
+        } else if (e.code == 'invalid-credential') {
+          pesan = 'Akun belum terdaftar atau kata sandi salah.';
         } else if (e.code == 'invalid-email') {
           pesan = 'Format email tidak valid.';
         } else if (e.code == 'too-many-requests') {
