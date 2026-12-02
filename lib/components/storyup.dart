@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
-class Storyup extends StatefulWidget {
+class Storyup extends StatefulWidget {  
   final List<Map<String, dynamic>> stories;
   final int initialIndex;
   final int initialItemIndex;
