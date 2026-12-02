@@ -149,23 +149,7 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
-<<<<<<< HEAD
-=======
-    const NavItem(
-      icon: Icons.search_outlined,
-      activeIcon: Icons.search_rounded,
-      label: 'Search',
-      scanMotion: true,
-    );
-    NavItem(
-      // no const here
-      icon: Icons.movie_outlined,
-      activeIcon: Icons.movie_rounded,
-      label: 'Reels',
-      iconBuilder: (color, isActive) =>
-          ClapperboardIcon(color: color, filled: isActive, play: isActive),
-    );
->>>>>>> 89c377ee4b865582502590176e9c7b697f72ef24
+    
 
     return Scaffold(
       body: Stack(
@@ -188,5 +172,5 @@ class _MainShellState extends State<MainShell> {
         ),
       ),
     );
-  }
+  } 
 }
