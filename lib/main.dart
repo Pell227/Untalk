@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'firebase_options.dart';
+
 import 'components/navbar.dart';
 import 'components/navbar_anim.dart';
 import 'components/clapperboard.dart';
@@ -14,19 +16,29 @@ import 'screens/profile.dart';
 import 'screens/home_screen.dart';
 import 'screens/friend_screen.dart';
 import 'screens/reels_screen.dart';
-import 'components/clapperboard.dart';
 import 'screens/chat_list.dart';
+import 'screens/search_screen.dart';
 
 import 'models/chat_model.dart';
 
 import 'utils/chat_utils.dart';
 import 'utils/theme_controller.dart';
-import '/screens/search_screen.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Load environment variables
   await dotenv.load(fileName: '.env');
+
+  // Initialize Firebase
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // Initialize Supabase
+  await Supabase.initialize(
+    url: dotenv.env['SUPABASE_URL']!,
+    anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
+  );
+
   runApp(const DemoApp());
 }
 
@@ -85,6 +97,29 @@ class _MainShellState extends State<MainShell> {
     ProfileScreen(),
   ];
 
+  Widget _buildBird(int itemCount) {
+    const scale = 0.9;
+
+    final boundaryX = MediaQuery.sizeOf(context).width / itemCount * 4;
+
+    return Positioned(
+      left: boundaryX - ChatBird.bodyCenterX * scale,
+      bottom: 0,
+      child: ValueListenableBuilder<List<ChatModel>>(
+        valueListenable: chatsNotifier,
+        builder: (context, chats, _) => ChatBird(
+          scale: scale,
+          unreadCount: unreadMessageCount(chats),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ChatListScreen()),
+          ),
+          onLongPress: simulateIncomingMessage,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = [
@@ -109,69 +144,27 @@ class _MainShellState extends State<MainShell> {
         icon: Icons.movie_outlined,
         activeIcon: Icons.movie_rounded,
         label: 'Reels',
-        iconBuilder: (color, isActive) => ClapperboardIcon(
-          color: color,
-          filled: isActive,
-          play: isActive,
-        ),
+        iconBuilder: (color, isActive) =>
+            ClapperboardIcon(color: color, filled: isActive, play: isActive),
       ),
       NavItem(
         icon: Icons.person_outline_rounded,
         activeIcon: Icons.person_rounded,
         label: 'Menu',
         badgeCount: _notifications,
-        iconBuilder: (color, isActive) => ProfileIcon(
-          color: color, 
-          filled: isActive, 
-          play: isActive
-        ),
+        iconBuilder: (color, isActive) =>
+            ProfileIcon(color: color, filled: isActive, play: isActive),
       ),
     ];
 
-  Widget _buildBird(int itemCount) {
-    const scale = 0.9;
-    final boundaryX = MediaQuery.sizeOf(context).width / itemCount * 4;
-
-    return Positioned(
-      left: boundaryX - ChatBird.bodyCenterX * scale,
-      bottom: 0,
-      child: ValueListenableBuilder<List<ChatModel>>(
-        valueListenable: chatsNotifier,
-        builder: (context, chats, _) => ChatBird(
-          scale: scale,
-          unreadCount: unreadMessageCount(chats),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ChatListScreen()),
-          ),
-          onLongPress: simulateIncomingMessage,
-        ),
-      ),
-    );
-  }
-    const NavItem(
-      icon: Icons.search_outlined,
-      activeIcon: Icons.search_rounded,
-      label: 'Search',
-      scanMotion: true,
-    );
-    NavItem(
-      // no const here
-      icon: Icons.movie_outlined,
-      activeIcon: Icons.movie_rounded,
-      label: 'Reels',
-      iconBuilder: (color, isActive) =>
-          ClapperboardIcon(color: color, filled: isActive, play: isActive),
-    );
-
     return Scaffold(
       body: Stack(
-        fit: StackFit.expand, 
+        fit: StackFit.expand,
         children: [
           IndexedStack(index: _index, children: _pages),
-          _buildBird(items.length)  
-          ],
-        ),
+          _buildBird(items.length),
+        ],
+      ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: AnimatedNavTransitionOverlay(
