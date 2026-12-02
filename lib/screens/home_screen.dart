@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -105,9 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     await Navigator.push<void>(
       context,
-      MaterialPageRoute<void>(
-        builder: (_) => const CreateStoryScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const CreateStoryScreen()),
     );
   }
 
@@ -134,10 +131,8 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => ReelsScreen(
-          onlyCreatedReels: true,
-          initialReelId: createdReelId,
-        ),
+        builder: (_) =>
+            ReelsScreen(onlyCreatedReels: true, initialReelId: createdReelId),
       ),
     );
   }
@@ -149,9 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ? const Color(0xFF242526)
           : Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(20),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
         return ValueListenableBuilder<ThemeMode>(
@@ -159,8 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (context, mode, child) {
             final isDark = mode == ThemeMode.dark;
             final textColor = isDark ? Colors.white : Colors.black;
-            final subtitleColor =
-                isDark ? Colors.white70 : Colors.black54;
+            final subtitleColor = isDark ? Colors.white70 : Colors.black54;
 
             return SafeArea(
               child: Padding(
@@ -194,10 +186,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ListTile(
                       leading: const CircleAvatar(
                         backgroundColor: Color(0xFFE8F0FE),
-                        child: Icon(
-                          Icons.grid_on,
-                          color: Color(0xFF1877F2),
-                        ),
+                        child: Icon(Icons.grid_on, color: Color(0xFF1877F2)),
                       ),
                       title: Text(
                         'Post',
@@ -290,10 +279,8 @@ class _HomeScreenState extends State<HomeScreen> {
           _userSavedPosts.get(),
         ]);
 
-        likedPostIds =
-            results[0].docs.map((doc) => doc.id).toSet();
-        savedPostIds =
-            results[1].docs.map((doc) => doc.id).toSet();
+        likedPostIds = results[0].docs.map((doc) => doc.id).toSet();
+        savedPostIds = results[1].docs.map((doc) => doc.id).toSet();
       }
 
       final loadedPosts = snapshot.docs.map((doc) {
@@ -320,10 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _addPost(
-    String content,
-    List<String> mediaPaths,
-  ) async {
+  Future<void> _addPost(String content, List<String> mediaPaths) async {
     final user = _currentUser;
     if (user == null) {
       _showMessage('Silakan login terlebih dahulu.');
@@ -358,8 +342,7 @@ class _HomeScreenState extends State<HomeScreen> {
         createdAt: DateTime.now(),
       );
 
-      final document =
-          await _firestore.collection('posts').add(post.toMap());
+      final document = await _firestore.collection('posts').add(post.toMap());
 
       if (!mounted) return;
 
@@ -410,53 +393,50 @@ class _HomeScreenState extends State<HomeScreen> {
           post: post,
           userName: _currentUserName,
           avatarUrl: _currentUserAvatar,
-          onSave: (
-            String content,
-            List<Map<String, String>> existingMedia,
-            List<String> newMediaPaths,
-          ) async {
-            final uploadedMedia = newMediaPaths.isEmpty
-                ? <Map<String, String>>[]
-                : await _mediaService.uploadPostMedia(
-                    mediaPaths: newMediaPaths,
-                    authorId: user.uid,
-                  );
+          onSave:
+              (
+                String content,
+                List<Map<String, String>> existingMedia,
+                List<String> newMediaPaths,
+              ) async {
+                final uploadedMedia = newMediaPaths.isEmpty
+                    ? <Map<String, String>>[]
+                    : await _mediaService.uploadPostMedia(
+                        mediaPaths: newMediaPaths,
+                        authorId: user.uid,
+                      );
 
-            final updatedMedia = [
-              ...existingMedia,
-              ...uploadedMedia,
-            ];
+                final updatedMedia = [...existingMedia, ...uploadedMedia];
 
-            final imageUrls = updatedMedia
-                .where((item) => item['type'] == 'image')
-                .map((item) => item['url'])
-                .whereType<String>()
-                .toList();
+                final imageUrls = updatedMedia
+                    .where((item) => item['type'] == 'image')
+                    .map((item) => item['url'])
+                    .whereType<String>()
+                    .toList();
 
-            await _firestore.collection('posts').doc(post.id).update({
-              'content': content.trim(),
-              'media': updatedMedia,
-              'imageUrls': imageUrls,
-              'updatedAt': FieldValue.serverTimestamp(),
-            });
+                await _firestore.collection('posts').doc(post.id).update({
+                  'content': content.trim(),
+                  'media': updatedMedia,
+                  'imageUrls': imageUrls,
+                  'updatedAt': FieldValue.serverTimestamp(),
+                });
 
-            if (!mounted) return;
+                if (!mounted) return;
 
-            setState(() {
-              final index =
-                  _posts.indexWhere((item) => item.id == post.id);
+                setState(() {
+                  final index = _posts.indexWhere((item) => item.id == post.id);
 
-              if (index != -1) {
-                _posts[index] = _posts[index].copyWith(
-                  content: content.trim(),
-                  media: updatedMedia,
-                  imageUrls: imageUrls,
-                );
-              }
-            });
+                  if (index != -1) {
+                    _posts[index] = _posts[index].copyWith(
+                      content: content.trim(),
+                      media: updatedMedia,
+                      imageUrls: imageUrls,
+                    );
+                  }
+                });
 
-            _showMessage('Postingan berhasil diperbarui!');
-          },
+                _showMessage('Postingan berhasil diperbarui!');
+              },
         ),
       ),
     );
@@ -489,10 +469,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text(
-              'Hapus',
-              style: TextStyle(color: Colors.red),
-            ),
+            child: const Text('Hapus', style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -510,9 +487,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
 
-      mediaUrls.addAll(
-        post.imageUrls.where((url) => url.trim().isNotEmpty),
-      );
+      mediaUrls.addAll(post.imageUrls.where((url) => url.trim().isNotEmpty));
 
       await _firestore.collection('posts').doc(post.id).delete();
       await _userLikedPosts.doc(post.id).delete();
@@ -528,9 +503,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (mediaUrls.isNotEmpty) {
         try {
-          await _storageService.deleteMultipleMedia(
-            mediaUrls.toList(),
-          );
+          await _storageService.deleteMultipleMedia(mediaUrls.toList());
         } catch (_) {
           _showMessage(
             'Postingan dihapus, tetapi sebagian media gagal dihapus dari Storage.',
@@ -558,8 +531,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final likedRef = _userLikedPosts.doc(post.id);
 
     try {
-      final result =
-          await _firestore.runTransaction<Map<String, dynamic>>((
+      final result = await _firestore.runTransaction<Map<String, dynamic>>((
         transaction,
       ) async {
         final postSnapshot = await transaction.get(postRef);
@@ -573,16 +545,12 @@ class _HomeScreenState extends State<HomeScreen> {
             (postSnapshot.data()?['likeCount'] as num?)?.toInt() ?? 0;
 
         if (likedSnapshot.exists) {
-          final nextCount =
-              currentCount > 0 ? currentCount - 1 : 0;
+          final nextCount = currentCount > 0 ? currentCount - 1 : 0;
 
           transaction.delete(likedRef);
           transaction.update(postRef, {'likeCount': nextCount});
 
-          return {
-            'isLiked': false,
-            'likeCount': nextCount,
-          };
+          return {'isLiked': false, 'likeCount': nextCount};
         }
 
         final nextCount = currentCount + 1;
@@ -594,10 +562,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
         transaction.update(postRef, {'likeCount': nextCount});
 
-        return {
-          'isLiked': true,
-          'likeCount': nextCount,
-        };
+        return {'isLiked': true, 'likeCount': nextCount};
       });
 
       final isLikedNow = result['isLiked'] as bool? ?? false;
@@ -615,8 +580,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
 
       setState(() {
-        final index =
-            _posts.indexWhere((item) => item.id == post.id);
+        final index = _posts.indexWhere((item) => item.id == post.id);
 
         if (index == -1) return;
 
@@ -662,14 +626,11 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
 
       setState(() {
-        final index =
-            _posts.indexWhere((item) => item.id == post.id);
+        final index = _posts.indexWhere((item) => item.id == post.id);
 
         if (index == -1) return;
 
-        _posts[index] = _posts[index].copyWith(
-          isSaved: isSavedNow,
-        );
+        _posts[index] = _posts[index].copyWith(isSaved: isSavedNow);
       });
     } catch (error) {
       if (mounted) {
@@ -696,9 +657,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ? const Color(0xFF18191A)
             : const Color(0xFFF0F2F5);
 
-        final surfaceColor = isDark
-            ? const Color(0xFF242526)
-            : Colors.white;
+        final surfaceColor = isDark ? const Color(0xFF242526) : Colors.white;
 
         final textColor = isDark ? Colors.white : Colors.black;
 
@@ -714,11 +673,7 @@ class _HomeScreenState extends State<HomeScreen> {
             centerTitle: true,
             leading: IconButton(
               onPressed: _showCreateMenu,
-              icon: Icon(
-                Icons.add,
-                color: textColor,
-                size: 30,
-              ),
+              icon: Icon(Icons.add, color: textColor, size: 30),
               tooltip: 'Buat konten',
             ),
             title: isDark
@@ -733,10 +688,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 : ShaderMask(
                     shaderCallback: (bounds) {
                       return const LinearGradient(
-                        colors: [
-                          Color(0xFFAB1FCA),
-                          Color(0xFFF87572),
-                        ],
+                        colors: [Color(0xFFAB1FCA), Color(0xFFF87572)],
                         begin: Alignment.centerLeft,
                         end: Alignment.centerRight,
                       ).createShader(bounds);
@@ -760,10 +712,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   );
                 },
-                icon: Icon(
-                  Icons.notifications_none,
-                  color: textColor,
-                ),
+                icon: Icon(Icons.notifications_none, color: textColor),
                 tooltip: 'Notifikasi',
               ),
               IconButton(
@@ -775,10 +724,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   );
                 },
-                icon: Icon(
-                  Icons.chat_bubble_outline,
-                  color: textColor,
-                ),
+                icon: Icon(Icons.chat_bubble_outline, color: textColor),
                 tooltip: 'Chat',
               ),
               const SizedBox(width: 8),
@@ -786,53 +732,51 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           body: SafeArea(
             top: false,
-            child: Column(
-              children: [
-                const Storybar(),
-                Divider(
-                  height: 1,
-                  thickness: 0.5,
-                  color: dividerColor,
-                ),
-                GestureDetector(
-                  onTap: _openCreatePost,
-                  child: AbsorbPointer(
-                    child: CreatePostBox(
-                      userName: _currentUserName,
-                      avatarUrl: _currentUserAvatar,
-                      onTap: _openCreatePost,
+            child: _isLoadingPosts
+                ? Center(
+                    child: CircularProgressIndicator(
+                      color: isDark
+                          ? const Color(0xFFF87572)
+                          : const Color(0xFFAB1FCA),
                     ),
-                  ),
-                ),
-                Expanded(
-                  child: _isLoadingPosts
-                      ? Center(
-                          child: CircularProgressIndicator(
-                            color: isDark
-                                ? const Color(0xFFF87572)
-                                : const Color(0xFFAB1FCA),
-                          ),
-                        )
-                      : RefreshIndicator(
-                          color: const Color(0xFFAB1FCA),
-                          backgroundColor: surfaceColor,
-                          onRefresh: _loadPosts,
-                          child: ListView(
-                            children: [
-                              FeedList(
-                                posts: _posts,
-                                onLike: _toggleLike,
-                                onSave: _toggleSave,
-                                onEdit: _editPost,
-                                onDelete: _deletePost,
-                                currentUserName: _currentUserName,
-                              ),
-                            ],
+                  )
+                : RefreshIndicator(
+                    color: const Color(0xFFAB1FCA),
+                    backgroundColor: surfaceColor,
+                    onRefresh: _loadPosts,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.zero,
+                      children: [
+                        // Story ikut berada dalam area scroll.
+                        const Storybar(),
+
+                        Divider(height: 1, thickness: 0.5, color: dividerColor),
+
+                        // What's on your mind ikut scroll bersama feed.
+                        GestureDetector(
+                          onTap: _openCreatePost,
+                          child: AbsorbPointer(
+                            child: CreatePostBox(
+                              userName: _currentUserName,
+                              avatarUrl: _currentUserAvatar,
+                              onTap: _openCreatePost,
+                            ),
                           ),
                         ),
-                ),
-              ],
-            ),
+
+                        // Daftar postingan berada dalam scroll yang sama.
+                        FeedList(
+                          posts: _posts,
+                          onLike: _toggleLike,
+                          onSave: _toggleSave,
+                          onEdit: _editPost,
+                          onDelete: _deletePost,
+                          currentUserName: _currentUserName,
+                        ),
+                      ],
+                    ),
+                  ),
           ),
         );
       },
