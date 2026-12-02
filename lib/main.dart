@@ -21,6 +21,7 @@ import 'models/chat_model.dart';
 
 import 'utils/chat_utils.dart';
 import 'utils/theme_controller.dart';
+import '/screens/search_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -79,7 +80,7 @@ class _MainShellState extends State<MainShell> {
   final List<Widget> _pages = const [
     HomeScreen(),
     Center(child: Text('Friends')),
-    Center(child: Text('Search')),
+    SearchScreen(),
     ReelsScreen(),
     ProfileScreen(),
   ];
