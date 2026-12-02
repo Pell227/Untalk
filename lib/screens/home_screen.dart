@@ -655,12 +655,22 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           tooltip: 'Buat konten',
         ),
-        title: const Text(
-          'Untalk',
-          style: TextStyle(
-            fontSize: 27,
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
+        title: ShaderMask(
+          shaderCallback: (bounds) {
+            return const LinearGradient(
+              colors: [
+                Color(0xFFAB1FCA),
+                Color(0xFFF87572),
+              ],
+            ).createShader(bounds);
+          },
+          child: const Text(
+            'UNTALK',
+            style: TextStyle(
+              fontSize: 27,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
           ),
         ),
         actions: [
