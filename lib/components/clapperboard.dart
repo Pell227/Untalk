@@ -1,13 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// A clapperboard icon (outline or filled) whose top stick "claps" like an
-/// old film set: it lifts up, holds for a beat, snaps shut, and bounces once.
-///
-/// The animation starts each time [play] changes from false to true
-/// (i.e. when the Reels tab becomes active).
 class ClapperboardIcon extends StatefulWidget {
   final Color color;
-  final bool filled; // true = solid icon (active), false = outline (inactive)
+  final bool filled;
   final bool play;
   final double size;
 
@@ -43,28 +38,36 @@ class _ClapperboardIconState extends State<ClapperboardIcon>
     _angle = TweenSequence<double>([
       // 1. lift the stick open
       TweenSequenceItem(
-        tween: Tween(begin: 0.0, end: _openAngle)
-            .chain(CurveTween(curve: Curves.easeOut)),
+        tween: Tween(
+          begin: 0.0,
+          end: _openAngle,
+        ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 30,
       ),
       // 2. hold it open for a beat
       TweenSequenceItem(tween: ConstantTween(_openAngle), weight: 16),
       // 3. CLAP: snap shut fast
       TweenSequenceItem(
-        tween: Tween(begin: _openAngle, end: 0.0)
-            .chain(CurveTween(curve: Curves.easeIn)),
+        tween: Tween(
+          begin: _openAngle,
+          end: 0.0,
+        ).chain(CurveTween(curve: Curves.easeIn)),
         weight: 9,
       ),
       // 4. small rebound
       TweenSequenceItem(
-        tween: Tween(begin: 0.0, end: -0.14)
-            .chain(CurveTween(curve: Curves.easeOut)),
+        tween: Tween(
+          begin: 0.0,
+          end: -0.14,
+        ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 8,
       ),
       // 5. settle shut
       TweenSequenceItem(
-        tween: Tween(begin: -0.14, end: 0.0)
-            .chain(CurveTween(curve: Curves.easeIn)),
+        tween: Tween(
+          begin: -0.14,
+          end: 0.0,
+        ).chain(CurveTween(curve: Curves.easeIn)),
         weight: 8,
       ),
     ]).animate(_controller);
